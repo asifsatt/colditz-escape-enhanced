@@ -615,12 +615,18 @@ $('yes').onclick=()=>{$('confirm').close();guard(()=>e.ce_new_game())};$('no').o
 $('how').onclick=()=>$('help').showModal();$('close').onclick=()=>$('help').close();
 
 /* ---- Main loop, leaving and coming back ---- */
-let last=0,lastSave=0,slow=0,frames=0;
-/* A phone that cannot keep up gets fewer pixels, at most twice. (30 frames/s may just be low power mode, so that only counts once.) */
+let last=0,lastSave=0,slow=0,frames=0,detail=0,trying=0,capped=false,rounds=0;
+/* A phone that cannot keep up gets less detail: 1 simpler edges, 2 and 3 fewer pixels. But 30 frames/s may just be low power mode,
+   and less detail doesn't help then. So see if it does, or else go back to all of it. */
+function setDetail(d){detail=d;maxDpr=[3,3,2,1.5][d];hd.setFine(d<1);layout()}
 function watchSpeed(ms){
   if(!isHd()||ms>250)return;slow+=ms;if(++frames<120)return;
-  const mean=slow/frames;slow=frames=0;const next=mean>42&&maxDpr<=2?1.5:mean>24&&maxDpr>2?2:maxDpr;
-  if(next<maxDpr){maxDpr=next;layout()}
+  const mean=slow/frames,late=mean>(capped?45:24);slow=frames=0;
+  if(trying){const was=trying;trying=0;
+    if(was<0){if(late)setDetail(2)}                     /* was 1 enough? */
+    else if(mean>was*.85&&mean<45){capped=true;setDetail(0)}
+    else if(late)setDetail(3);else{setDetail(1);trying=-1}
+  }else if(late&&rounds<4){rounds++;if(detail<2){trying=mean;setDetail(2)}else setDetail(3)}
 }
 function frame(now){
   requestAnimationFrame(frame);
