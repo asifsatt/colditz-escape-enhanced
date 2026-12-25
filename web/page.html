@@ -58,6 +58,10 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
 #due.soon{border-color:#f0b13c;color:#ffd58a}
 #goal{position:absolute;left:0;top:0;width:30px;height:15px;margin:-8px 0 0 -15px;border:2px solid #7ddb5c;border-radius:50%;pointer-events:none}
 #undo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom))}
+#look{position:absolute;display:flex;align-items:center;gap:4px;padding:4px;border-radius:16px;background:rgba(18,18,15,.92);border:1px solid rgba(237,224,189,.5)}
+#look.col{flex-direction:column;align-items:stretch;transform:translateY(-50%)}#look:not(.col){left:50%;transform:translateX(-50%)}
+#look span{font-size:13px;line-height:1.3;text-align:center;opacity:.8;padding:2px 6px}#look:not(.col) span{display:none}
+#look .p{border:0;border-radius:12px;min-height:44px;min-width:84px;padding:0 10px;background:none}#look .p[aria-pressed=true]{background:var(--cream);color:var(--ink)}
 #settle{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));min-height:44px}
 fieldset{border:0;padding:0;margin:16px 0 0}legend{font-weight:600;padding:0;margin-bottom:6px}
 fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset input{accent-color:var(--cream);width:18px;height:18px;flex:none;transform:translateY(3px)}fieldset span{display:block}fieldset small{display:block;font-size:14px;opacity:.8}
@@ -93,6 +97,8 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
     <button class="p" id="how">How to play</button>
     <button class="p" id="options">Settings</button>
   </div>
+  <div id="look" role="group" aria-label="Graphics" hidden><span>Graphics</span>
+    <button class="p" type="button" data-look="classic">Original</button><button class="p" type="button" data-look="enhanced">Enhanced</button><button class="p" type="button" data-look="remake">HD</button></div>
   <button class="p" id="settle" hidden>Settings</button><button class="p main" id="undo" hidden></button>
   <div id="message" role="status">Loading the castle…</div>
 </div>
@@ -103,9 +109,9 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 
 <dialog id="settings"><h2>Settings</h2>
   <fieldset><legend>Graphics</legend>
-    <label><input type="radio" name="graphics" value="classic"><span>Classic<small>The pixels of 1991.</small></span></label>
+    <label><input type="radio" name="graphics" value="classic"><span>Original<small>The pixels of 1991.</small></span></label>
     <label><input type="radio" name="graphics" value="enhanced"><span>Enhanced<small>The original drawings with smooth outlines, light and shadows.</small></span></label>
-    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, rooms, furniture, items, portraits and story pictures, drawn for today's screens.</small></span></label></fieldset>
+    <label><input type="radio" name="graphics" value="remake"><span>HD<small>New people, rooms, furniture, items, portraits and story pictures, drawn for today's screens.</small></span></label></fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="controls" value="both"><span>Stick and tap<small>Drag on the left side to move freely, or tap a place or a door to walk there.</small></span></label>
     <label><input type="radio" name="controls" value="stick"><span>Stick only</span></label>
@@ -123,7 +129,8 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 <dialog id="help"><h2>How to play</h2>
   <h3>Your goal</h3><p>Get your four prisoners out of the castle. Whoever leaves the grounds needs German papers, or he is taken back to solitary.</p>
   <h3>Moving</h3><p>Drag anywhere on the left side of the screen, or tap a place or a door to walk there. At a locked door, your prisoner waits a few seconds, so that you can tap Use. Settings has the choice between stick, tap, or both. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
-  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, rooms, furniture, items, portraits and story pictures.</p>
+  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. </p>
+  <h3>Graphics</h3><p>Choose Original, Enhanced or HD on the title screen, in the menu, or with the Graphics button while you play. Original has the pixels of 1991, Enhanced smooths those drawings, and HD has new people, rooms, furniture, items, portraits and story pictures.</p>
   <h3>Switching prisoners</h3><p>Tap a face. The 2×2 button pauses the game and shows everybody: tap a view to take over from there. A red ring means that a guard is after that prisoner.</p>
   <h3>Items</h3><p>Stand on an item and tap Take. Tap the item button to go through what you carry, and Use to use it.</p>
   <h3>Doors</h3><p>Walk into a locked door with the right item selected, and tap Use. Low security doors take a lock-pick, grade one doors key one, and grade two doors key two. Each is used up.</p>
@@ -138,7 +145,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
   <h3>Guards</h3><p>Stay where prisoners are allowed at that time of the day, and turn up for roll call. If a guard aims at you, stop moving, or he will shoot. A stone slows down guards who run after you.</p>
   <h3>Disguise and lookout</h3><p>Select a guard's uniform and tap Use to put it on. Guards may still ask for a pass. Leave a prisoner on Lookout, and you are switched to him if a guard comes close.</p>
   <h3>Saving</h3><p>Your games are kept in this browser, on this device, apart from those of Colditz Escape. The first time, games saved there are copied. Tap Continue to carry on where you left off, or save up to six games from the menu.</p>
-  <h3>Controller and keyboard</h3><p>Controller: left stick to move, A to use, X to sleep, right trigger to run, right stick press to peek, left stick press for a hint, D-pad for items, shoulder buttons to switch prisoners. Keyboard: arrows to move, Space to use, R run, T take, D drop, Q and E items, 1 to 4 prisoners, L lookout, K peek, H hint, M map, Backspace rewind, S sleep, P pause, Esc menu.</p>
+  <h3>Controller and keyboard</h3><p>Controller: left stick to move, A to use, X to sleep, right trigger to run, right stick press to peek, left stick press for a hint, D-pad for items, shoulder buttons to switch prisoners. Keyboard: arrows to move, Space to use, R run, T take, D drop, Q and E items, 1 to 4 prisoners, L lookout, K peek, H hint, M map, G graphics, Backspace rewind, S sleep, P pause, Esc menu.</p>
   <h3>Credits</h3><p>Escape From Colditz was created by Mike Halsall and John Law, with intro music by Bjørn Lynne, and published by Digital Magic Software in 1991. The Colditz Escape engine is by Aperture Software. This is a modified version for phones and browsers, with new graphics and animation. It is free software under the GNU General Public License, version 3 or later, and comes with no warranty. Source of this version: <a href="https://github.com/asifsatt/colditz-escape-enhanced">github.com/asifsatt/colditz-escape-enhanced</a>. Original: <a href="https://github.com/aperture-software/colditz-escape">github.com/aperture-software/colditz-escape</a></p>
   <menu><button class="p main" id="close">Done</button></menu></dialog>
 
@@ -354,7 +361,8 @@ function button(id,name,label,size){
 }
 button('use','Use','Use',76);button('run','Run','Run',56);button('take','Take','Take',56);button('drop','Drop','Drop',56);
 button('next','Next item','',64);button('lookout','Lookout','Lookout',54);button('sleep','Sleep','Sleep',52);button('peek','Peek behind a locked door','Peek',54);button('hint','Hint: what to do next','Hint',46);button('map','Map','Map',46);button('rewind','Rewind about 30 seconds','Rewind',46);buttons.rewind.el.style.fontSize='11px';
-button('menu','Menu','☰',44);button('pause','Pause and see all prisoners','2×2',44);button('zoom','Zoom','Zoom',44);
+button('menu','Menu','☰',44);button('pause','Pause and see all prisoners','2×2',44);button('zoom','Zoom','Zoom',44);button('look','Graphics: Original, Enhanced or HD','Graphics',50);buttons.look.el.style.fontSize='10.5px';
+buttons.look.el.addEventListener('click',()=>openLook());
 buttons.zoom.el.addEventListener('click',()=>{zoom=(zoom+1)%ZOOMS.length;buttons.zoom.el.setAttribute('aria-label','Zoom: '+ZOOMS[zoom][0]);const s=shown;layout();shown=s;
   try{localStorage.setItem(STORE+'zoom',zoom+1)}catch(_){}});
 ['British','French','American','Polish'].forEach((n,i)=>button('p'+(i+1),n+' prisoner','',44));
@@ -434,6 +442,7 @@ function useGraphics(){
   if(!GRAPHICS.includes(settings.graphics))settings.graphics=e.ce_scale_mode()===HD?'remake':'classic';
   const classic=settings.graphics==='classic';if(!classic)settings.hd=settings.graphics;if(classic===(e.ce_scale_mode()===HD))e.ce_set_scale_mode(classic?0:HD);
   hd?.setRedrawn(settings.graphics==='remake');newFaces();shown=null;
+  for(const b of $('look').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.look===settings.graphics);
 }
 function checkGraphics(){const on=e.ce_scale_mode()===HD;if(on===(settings.graphics==='classic')){settings.graphics=on?(settings.hd==='enhanced'?'enhanced':'remake'):'classic';useGraphics();saveSettings()}}
 function saveSettings(){try{localStorage.setItem(STORE+'settings',JSON.stringify(settings))}catch(_){}}
@@ -442,6 +451,15 @@ function useSettings(){
   if(alive)e.ce_set_difficulty(settings.level);for(const id of['peek','hint','rewind'])buttons[id].el.hidden=expert();
 }
 $('settings').addEventListener('change',x=>{settings[x.target.name]=x.target.name==='level'?+x.target.value:x.target.value;useSettings();if(x.target.name==='graphics'&&alive){useGraphics();draw()}saveSettings()});
+/* The choice of graphics: always there on the title screen and in the menu, and for a while after a tap on Graphics */
+let lookUntil=0,lookOn='';
+const openLook=()=>{lookUntil=lookUntil>performance.now()?0:performance.now()+6000};
+$('look').addEventListener('click',x=>{const g=x.target.dataset.look;if(!g||!alive)return;settings.graphics=g;useGraphics();saveSettings();draw();if(lookUntil)lookUntil=performance.now()+2500});
+function placeLook(now=performance.now()){
+  const s=status[0];if(s!==PLAYING)lookUntil=0;const on=s===TITLE||s===MENU?'still':s===PLAYING&&!pad.hidden&&now<lookUntil?'play':'',b=$('look');
+  if(on===lookOn)return;lookOn=on;b.hidden=!on;const at=on==='still'?views.look:views.lookPlay;if(!on||!at)return;
+  b.className=at.col?'col':'';b.style.top=at.top+'px';b.style.right=at.col?at.right+'px':'auto';
+}
 $('options').onclick=$('settle').onclick=()=>{useSettings();$('settings').showModal()};$('set').onclick=()=>$('settings').close();
 
 /* The rooms that somebody has been in, for the map */
@@ -544,7 +562,7 @@ function lookAround(now){
   if(radar.hidden===(on&&!expert()))radar.hidden=!on||expert();
   if(now-checked>60||!on){checked=now;
     const v=on&&!expert()?new Int32Array(mem.buffer,e.ce_get_radar(),3+3*64):[0],level=v[0];if(on&&!expert())drawRadar(v,now);showDue(on);if(on)noteRooms();
-    const bad=status[0]!==TITLE&&!expert()&&e.ce_bad_news()&&e.ce_can_rewind();$('undo').hidden=!bad;if(bad)$('undo').textContent='Rewind '+bad+' seconds';$('settle').hidden=status[0]!==MENU;checkGraphics();
+    const bad=status[0]!==TITLE&&!expert()&&e.ce_bad_news()&&e.ce_can_rewind();$('undo').hidden=!bad;if(bad)$('undo').textContent='Rewind '+bad+' seconds';$('settle').hidden=status[0]!==MENU;checkGraphics();placeLook(now);
     if(level!==danger){
       if(level>danger&&level>2&&e.ce_haptics_enabled())try{navigator.vibrate?.(level>3?[80,60,80]:60)}catch(_){}
       danger=level;$('warn').hidden=!level;$('warn').textContent=DANGER[level];$('warn').className=level>2?'hot':'';$('edge').className=level>3?'hot':level>2?'near':''}
@@ -590,16 +608,17 @@ function layout(){
   views.middle=tall?box[1]+box[3]/2:(h-20)/2;
   const ez=Math.min(w/340,h/216);views.picture=crop([0,0,w,h],ez,240,136,0,0,W,H);shown=null;
   const right=w-Math.max(sr,14),left=Math.max(sl,14),x=right-40*k,y=h-Math.max(sb,14)-44*k;
-  const at={use:[x,y],run:[x-74*k,y+10*k],take:[x-60*k,y-54*k],drop:[x+4*k,y-74*k],next:[x,y-144*k],lookout:[x-66*k,y-118*k],sleep:[x-122*k,y-38*k],peek:[x-130*k,y-100*k],menu:[left+22*k,top],pause:[left+74*k,top],zoom:[left+126*k,top],...(tall&&w<700?{map:[right-127*k,top+56*k],hint:[right-75*k,top+56*k],rewind:[right-23*k,top+56*k]}:{map:[left+22*k,top+52*k],hint:[left+74*k,top+52*k],rewind:[left+126*k,top+52*k]})};
+  const at={use:[x,y],run:[x-74*k,y+10*k],take:[x-60*k,y-54*k],drop:[x+4*k,y-74*k],next:[x,y-144*k],lookout:[x-66*k,y-118*k],sleep:[x-122*k,y-38*k],peek:[x-130*k,y-100*k],menu:[left+22*k,top],pause:[left+74*k,top],zoom:[left+126*k,top],...(tall&&w<700?{look:[right-179*k,top+56*k],map:[right-127*k,top+56*k],hint:[right-75*k,top+56*k],rewind:[right-23*k,top+56*k]}:{look:[left+180*k,tall?top+52*k:top],map:[left+22*k,top+52*k],hint:[left+74*k,top+52*k],rewind:[left+126*k,top+52*k]})};
   for(let i=0;i<4;i++)at['p'+(i+1)]=[tall&&w<700?right-22-(3-i)*52:w/2+(i-1.5)*52*k,top];
   for(const id in at){const o=buttons[id],d=o.size*k;Object.assign(o.el.style,{width:d+'px',height:d+'px',left:at[id][0]-d/2+'px',top:at[id][1]-d/2+'px'})}
   /* The warning goes right above the status bar. In the original look, that bar is part of the picture. */
   $('warn').style.bottom=(tall?Math.max(sb,14)+224*k+58:Math.max(sb,8)+58)+'px';
-  Object.assign(radar.style,tall?{left:left+'px',right:'auto',top:top+30*k+'px'}:{left:'auto',right:w-right+'px',top:Math.max(st,8)+'px'});
+  Object.assign(radar.style,tall&&w<700?{left:left+'px',right:'auto',top:top+30*k+'px'}:{left:'auto',right:w-right+'px',top:Math.max(st,8)+'px'});
   $('peek').style.top=top+(tall&&w<700?112:32)*k+'px';
   $('due').style.top=top+(tall&&w<700?112:32)*k+'px';if($('map').open)drawMap();
   $('name').style.top=Math.max(st+6,y0+(36*z)/2-(spare>80?30:14))+'px';
-  const t=$('title').style;if(spare>150){t.top=y0+ph+18+'px';t.bottom='auto'}else{t.top='auto';t.bottom=Math.max(sb,10)+'px'}
+  const t=$('title').style;const row=h-y0-ph>190;if(spare>150){t.top=y0+ph+(row?86:18)+'px';t.bottom='auto'}else{t.top='auto';t.bottom=Math.max(sb,10)+'px'}
+  views.look=row?{top:y0+ph+18}:{col:true,top:h/2,right:Math.max(sr,14)};views.lookPlay={top:top+(tall?88:32)*k};lookOn='-';if(alive)placeLook();
   if(alive)draw();
 }
 
@@ -654,6 +673,7 @@ function key(x,down){
   if(document.querySelector('dialog[open]')||x.metaKey||x.ctrlKey||x.target.closest?.('.p'))return;
   const a=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(x.code);
   if(a>=0){x.preventDefault();if(status[0]===MENU||!down){if(a>1)set(a===2?B.take:B.drop,down)}if(status[0]!==MENU){arrows[a]=down;if(alive)e.ce_set_stick(arrows[1]-arrows[0],arrows[3]-arrows[2])}return}
+  if(x.code==='KeyG'&&!x.repeat&&down&&status[0]===PLAYING)return openLook();
   const b=KEYS[x.code];if(b===undefined||x.repeat)return;x.preventDefault();host(B[b],down)}
 addEventListener('keydown',x=>key(x,1));addEventListener('keyup',x=>key(x,0));
 function host(b,down){if(b>=99){if(down&&!(expert()&&b!==B.map))({[B.peek]:peek,[B.hint]:hint,[B.map]:openMap,[B.rewind]:rewind})[b]();return}if(status[0]===TITLE){if(down&&b===B.use)start()}else set(b,down)}
