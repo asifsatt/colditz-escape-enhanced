@@ -28,6 +28,14 @@ extern uint16_t game_state;
 /* Local time, in seconds since 1970 */
 double web_time(void) __attribute__((import_module("env"), import_name("web_time")));
 
+/* The page only has to store what isn't temporary */
+static void changed(const char* name)
+{
+    size_t n = strlen(name);
+    if (n < 4 || strcmp(name + n - 4, ".tmp"))
+        changes++;
+}
+
 static s_file* find(const char* name)
 {
     int i;
@@ -64,7 +72,7 @@ FILE* embed_fopen(const char* name, const char* mode)
         return NULL;
     f->user = true;
     f->mtime = web_time();
-    changes++;
+    changed(name);
     return open_memstream(&f->data, &f->size);
 }
 
@@ -86,7 +94,7 @@ int embed_remove(const char* name)
         return -1;
     free(f->data);
     memset(f, 0, sizeof(*f));
-    changes++;
+    changed(name);
     return 0;
 }
 
@@ -97,7 +105,7 @@ int embed_rename(const char* from, const char* to)
     if ((f = find(from)) == NULL)
         return -1;
     snprintf(f->name, sizeof(f->name), "%s", to);
-    changes++;
+    changed(to);
     return 0;
 }
 

@@ -54,6 +54,19 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
 #edge{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:inset 0 0 70px 6px #f0b13c}
 #edge.near{opacity:.5}#edge.hot{opacity:.85;box-shadow:inset 0 0 80px 10px #e02a1c;animation:pulse 1s ease-in-out infinite alternate}
 @keyframes pulse{to{opacity:.4}}@media(prefers-reduced-motion:reduce){#edge.hot{animation:none}}
+#due{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:min(330px,calc(100vw - 28px));padding:4px 12px;border-radius:8px;background:rgba(18,18,15,.8);border:1px solid rgba(237,224,189,.35);font-size:13px;line-height:1.3;text-align:center;pointer-events:none}
+#due.soon{border-color:#f0b13c;color:#ffd58a}
+#goal{position:absolute;left:0;top:0;width:30px;height:15px;margin:-8px 0 0 -15px;border:2px solid #7ddb5c;border-radius:50%;pointer-events:none}
+#undo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom))}
+#settle{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));min-height:44px}
+fieldset{border:0;padding:0;margin:16px 0 0}legend{font-weight:600;padding:0;margin-bottom:6px}
+fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset input{accent-color:var(--cream);width:18px;height:18px;flex:none;transform:translateY(3px)}fieldset span{display:block}fieldset small{display:block;font-size:14px;opacity:.8}
+#map{width:min(900px,96vw);max-width:none;height:min(700px,92dvh);max-height:none;padding:12px 14px;overflow:hidden}#map[open]{display:flex;flex-direction:column;gap:8px}
+#maptop{display:flex;gap:8px;align-items:center}#maptop h2{margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#maptop .p{min-height:44px;padding:0 16px}
+#maptop .who{position:static;width:44px;height:44px;flex:none}
+#plan{flex:1;min-height:0;width:100%;touch-action:none;background:#0e0e0c;border-radius:8px}
+#key{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px}#key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+@media(max-width:600px){#maptop h2{display:none}#maptop{justify-content:space-between}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -63,6 +76,7 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
   <div id="hud" hidden><span id="clock"></span><span id="place" role="status"></span><span id="tired">Fatigue<i><b></b></i></span></div>
   <div id="edge"></div><canvas id="radar" aria-hidden="true" hidden></canvas>
   <div id="warn" role="alert" hidden></div>
+  <div id="due" role="status" hidden></div><div id="goal" hidden></div>
   <div id="peek" role="status" hidden></div>
   <div id="pad"></div>
   <div id="base"></div><div id="knob"></div>
@@ -71,7 +85,9 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
     <button class="p main" id="continue">Continue</button>
     <button class="p" id="new">New game</button>
     <button class="p" id="how">How to play</button>
+    <button class="p" id="options">Settings</button>
   </div>
+  <button class="p" id="settle" hidden>Settings</button><button class="p main" id="undo" hidden></button>
   <div id="message" role="status">Loading the castle…</div>
 </div>
 
@@ -79,9 +95,24 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
   <p>This replaces the game you can continue. Games saved from the menu are kept.</p>
   <menu><button class="p" id="no">Cancel</button><button class="p main" id="yes">New game</button></menu></dialog>
 
+<dialog id="settings"><h2>Settings</h2>
+  <fieldset><legend>Controls</legend>
+    <label><input type="radio" name="controls" value="both"><span>Stick and tap<small>Drag on the left side to move freely, or tap a place or a door to walk there.</small></span></label>
+    <label><input type="radio" name="controls" value="stick"><span>Stick only</span></label>
+    <label><input type="radio" name="controls" value="tap"><span>Tap only</span></label></fieldset>
+  <fieldset><legend>Difficulty</legend>
+    <label><input type="radio" name="level" value="0"><span>Easy<small>Guards who chase you are slower, and take twice as long before they shoot.</small></span></label>
+    <label><input type="radio" name="level" value="1"><span>Normal<small>The guards of the original game, with radar, hints, Peek and Rewind.</small></span></label>
+    <label><input type="radio" name="level" value="2"><span>Expert<small>No radar, warnings, hints, Peek or Rewind.</small></span></label></fieldset>
+  <menu><button class="p main" id="set">Done</button></menu></dialog>
+
+<dialog id="map" aria-label="Map"><div id="maptop"><h2 id="where">Map</h2></div>
+  <canvas id="plan" aria-label="Floor plan of the rooms that you know"></canvas>
+  <div id="key"><span><i style="background:#c9b27c"></i>Seen</span><span><i style="background:#4a4638"></i>Not seen yet</span><span><i style="background:#8fc4ff"></i>Lock-pick</span><span><i style="background:#ffd24a"></i>Key one</span><span><i style="background:#ff5a45"></i>Key two</span></div></dialog>
+
 <dialog id="help"><h2>How to play</h2>
   <h3>Your goal</h3><p>Get your four prisoners out of the castle. Whoever leaves the grounds needs German papers, or he is taken back to solitary.</p>
-  <h3>Moving</h3><p>Drag anywhere on the left side of the screen. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
+  <h3>Moving</h3><p>Drag anywhere on the left side of the screen, or tap a place or a door to walk there. At a locked door, your prisoner waits a few seconds, so that you can tap Use. Settings has the choice between stick, tap, or both. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
   <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, set Gfx smoothing to Pixels in the options menu.</p>
   <h3>Switching prisoners</h3><p>Tap a face. The 2×2 button pauses the game and shows everybody: tap a view to take over from there. A red ring means that a guard is after that prisoner.</p>
   <h3>Items</h3><p>Stand on an item and tap Take. Tap the item button to go through what you carry, and Use to use it.</p>
@@ -89,11 +120,15 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
   <h3>Hint</h3><p>Tap Hint to see what to do next: which item to find, where the closest one is, which door to take first, and where prisoners are allowed at the moment. Hints lead to German papers and then to the way out.</p>
   <h3>Peek</h3><p>Next to a locked door, the Peek button lights up. Tap it to see which room is behind the door, what opens it, and the items in there: lock-picks, keys, papers, or nothing at all.</p>
   <h3>Radar</h3><p>You are the green arrow. Blue dots are guards, blue rings are guards behind a door, red dots are after you, and grey ones have accepted your pass. The box is as far as a guard notices you. A warning tells you when you are in a restricted area, and when a guard is close enough to catch you there.</p>
+  <h3>Map</h3><p>The map shows the floor around your prisoner: the rooms that you have been in, the ones next to them, and which doors are locked. Tap a face to see where that prisoner is, and drag to look around. The game waits meanwhile.</p>
+  <h3>Timetable</h3><p>Before a roll call, and before prisoners have to be back in their quarters, a countdown shows how long you have, the direction of the next door, and who else is missing. A minute on the clock takes ten seconds.</p>
+  <h3>Rewind</h3><p>Tap Rewind twice to go back about 30 seconds, for all four prisoners. You can also do it when somebody was just caught or shot.</p>
+  <h3>Difficulty</h3><p>Settings has three levels. Easy has slower guards. Expert has no radar, warnings, hints, Peek or Rewind.</p>
   <h3>Tunnels</h3><p>Open an entrance with a saw on wooden floors, a pick-axe on pavement, or a shovel on grass. You need a candle to go in, and the shovel to open an exit from the inside.</p>
   <h3>Guards</h3><p>Stay where prisoners are allowed at that time of the day, and turn up for roll call. If a guard aims at you, stop moving, or he will shoot. A stone slows down guards who run after you.</p>
   <h3>Disguise and lookout</h3><p>Select a guard's uniform and tap Use to put it on. Guards may still ask for a pass. Leave a prisoner on Lookout, and you are switched to him if a guard comes close.</p>
   <h3>Saving</h3><p>Your games are kept in this browser, on this device, apart from those of Colditz Escape. The first time, games saved there are copied. Tap Continue to carry on where you left off, or save up to six games from the menu.</p>
-  <h3>Controller and keyboard</h3><p>Controller: left stick to move, A to use, X to sleep, right trigger to run, right stick press to peek, left stick press for a hint, D-pad for items, shoulder buttons to switch prisoners. Keyboard: arrows to move, Space to use, R run, T take, D drop, Q and E items, 1 to 4 prisoners, L lookout, K peek, H hint, S sleep, P pause, Esc menu.</p>
+  <h3>Controller and keyboard</h3><p>Controller: left stick to move, A to use, X to sleep, right trigger to run, right stick press to peek, left stick press for a hint, D-pad for items, shoulder buttons to switch prisoners. Keyboard: arrows to move, Space to use, R run, T take, D drop, Q and E items, 1 to 4 prisoners, L lookout, K peek, H hint, M map, Backspace rewind, S sleep, P pause, Esc menu.</p>
   <h3>Credits</h3><p>Escape From Colditz was created by Mike Halsall and John Law, with intro music by Bjørn Lynne, and published by Digital Magic Software in 1991. The Colditz Escape engine is by Aperture Software. This is a modified version for phones and browsers, with new graphics and animation. It is free software under the GNU General Public License, version 3 or later, and comes with no warranty. Source of this version: <a href="https://github.com/asifsatt/colditz-escape-enhanced">github.com/asifsatt/colditz-escape-enhanced</a>. Original: <a href="https://github.com/aperture-software/colditz-escape">github.com/aperture-software/colditz-escape</a></p>
   <menu><button class="p main" id="close">Done</button></menu></dialog>
 
@@ -106,12 +141,12 @@ dialog menu{display:flex;gap:12px;justify-content:flex-end;padding:0;margin:18px
 {
 const W=480,H=272,RATE=44100,STORE='colditz-enhanced/',OLD='colditz-escape/';
 const HD=2,TITLE=0,PLAYING=1,PICTURE=2,PAUSED=3,MENU=4;
-const B={use:0,cancel:1,menu:2,pause:3,run:4,sleep:5,lookout:6,take:7,drop:8,prev:9,next:10,pprev:11,pnext:12,p1:13,p2:14,p3:15,p4:16,peek:99,hint:100};
+const B={use:0,cancel:1,menu:2,pause:3,run:4,sleep:5,lookout:6,take:7,drop:8,prev:9,next:10,pprev:11,pnext:12,p1:13,p2:14,p3:15,p4:16,peek:99,hint:100,map:101,rewind:102};
 const $=id=>document.getElementById(id);
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const base64=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)};
 const root=$('game'),screen=$('screen'),pad=$('pad');
-const NOTES=[STORE+'zoom',STORE+'seen'];
+const NOTES=['zoom','seen','settings','visited'].map(n=>STORE+n);
 let e,mem,alive=false,saved=0,status=[],padOff=false;
 
 /* ---- Engine ---- */
@@ -251,7 +286,7 @@ function feedAudio(){
 for(const t of['pointerup','touchend','keydown'])addEventListener(t,wakeAudio,{capture:true});
 
 /* ---- Controls ---- */
-const set=(b,down)=>b!==undefined&&b<99&&b<99&&guard(()=>e.ce_set_button(b,down?1:0)),press=b=>{set(b,1);set(b,0)};
+const set=(b,down)=>b!==undefined&&b<99&&guard(()=>e.ce_set_button(b,down?1:0)),press=b=>{set(b,1);set(b,0)};
 const buttons={};
 function button(id,name,label,size){
   const el=document.createElement('button');el.className='b';el.type='button';el.setAttribute('aria-label',name);
@@ -265,7 +300,7 @@ function button(id,name,label,size){
   o.release=()=>{held=null;el.classList.remove('down')};
 }
 button('use','Use','Use',76);button('run','Run','Run',56);button('take','Take','Take',56);button('drop','Drop','Drop',56);
-button('next','Next item','',64);button('lookout','Lookout','Lookout',54);button('sleep','Sleep','Sleep',52);button('peek','Peek behind a locked door','Peek',54);button('hint','Hint: what to do next','Hint',46);
+button('next','Next item','',64);button('lookout','Lookout','Lookout',54);button('sleep','Sleep','Sleep',52);button('peek','Peek behind a locked door','Peek',54);button('hint','Hint: what to do next','Hint',46);button('map','Map','Map',46);button('rewind','Rewind about 30 seconds','Rewind',46);buttons.rewind.el.style.fontSize='11px';
 button('menu','Menu','☰',44);button('pause','Pause and see all prisoners','2×2',44);button('zoom','Zoom','Zoom',44);
 buttons.zoom.el.addEventListener('click',()=>{zoom=(zoom+1)%ZOOMS.length;buttons.zoom.el.setAttribute('aria-label','Zoom: '+ZOOMS[zoom][0]);const s=shown;layout();shown=s;
   try{localStorage.setItem(STORE+'zoom',zoom+1)}catch(_){}});
@@ -328,6 +363,107 @@ function hint(){guard(()=>{
   showBox(10000)})}
 buttons.hint.el.addEventListener('click',hint);
 
+/* Rewind, for all prisoners. Two taps, as it can't be undone. */
+function rewind(){guard(()=>{
+  const n=e.ce_can_rewind();if(status[0]!==PLAYING)return;
+  if(n&&closes('rewind')){goBack();return}
+  box.textContent='';boxKind='rewind';add('h2',n?'Go back '+n+' seconds?':'Nothing to go back to yet');if(n)add('p','All four prisoners go back. Tap Rewind again to do it.');showBox(4000)})}
+function goBack(){guard(()=>{if(e.ce_rewind()){box.hidden=true;$('undo').hidden=true;releaseAll()}})}
+buttons.rewind.el.addEventListener('click',rewind);$('undo').onclick=goBack;
+
+/* Settings */
+let settings={controls:'both',level:1};
+try{settings=Object.assign(settings,JSON.parse(localStorage.getItem(STORE+'settings')))}catch(_){}
+if(!['both','stick','tap'].includes(settings.controls))settings.controls='both';if(![0,1,2].includes(settings.level))settings.level=1;
+const expert=()=>settings.level===2;
+function useSettings(){
+  for(const i of $('settings').querySelectorAll('input'))i.checked=String(settings[i.name])===i.value;
+  if(alive)e.ce_set_difficulty(settings.level);for(const id of['peek','hint','rewind'])buttons[id].el.hidden=expert();
+}
+$('settings').addEventListener('change',x=>{settings[x.target.name]=x.target.name==='level'?+x.target.value:x.target.value;useSettings();
+  try{localStorage.setItem(STORE+'settings',JSON.stringify(settings))}catch(_){}});
+$('options').onclick=$('settle').onclick=()=>{useSettings();$('settings').showModal()};$('set').onclick=()=>$('settings').close();
+
+/* The rooms that somebody has been in, for the map */
+const ROOMS=0x203,known=new Set;let games=0,knew='';
+try{for(const r of JSON.parse(localStorage.getItem(STORE+'visited')||'[]'))known.add(r)}catch(_){}
+function noteRooms(){
+  if(games!==e.ce_games_started()){games=e.ce_games_started();known.clear()}
+  const r=new Int32Array(mem.buffer,e.ce_get_scene(0),1)[0];if(r<ROOMS)known.add(r);
+  const now=games+':'+known.size;if(now===knew)return;knew=now;try{localStorage.setItem(STORE+'visited',JSON.stringify([...known]))}catch(_){}
+}
+/* The map: one floor, around one of the prisoners. The engine says where the rooms are (port/map.c). */
+const plan=$('plan'),NAMES=['British','French','American','Polish'],LOCK=['','#8fc4ff','#ffd24a','#ff5a45'],CELL=8,shapes=new Map;
+let look={x:0,y:0},follow=0,mapped=null;
+const faces=[0,1,2,3].map(i=>{const b=document.createElement('button');b.className='b face who';b.setAttribute('aria-label',NAMES[i]);b.append(document.createElement('canvas'));b.onclick=()=>{follow=i;arrange()};$('maptop').append(b);return b});
+{const b=document.createElement('button');b.className='p main';b.textContent='Close';b.onclick=()=>$('map').close();$('maptop').append(b)}
+function readMap(){
+  const p=e.ce_get_map(),v=new Int32Array(mem.buffer,p,18+5*ROOMS),D=new Int32Array(mem.buffer,p+4*(18+5*ROOMS),5*v[1]);
+  const people=[0,1,2,3].map(i=>{const o=2+4*i;return{room:v[o],x:v[o+1],y:v[o+2]/2,gone:v[o+3]}}),rooms=[],doors=[];
+  for(let i=0;i<v[0];i++){const o=18+5*i;rooms.push(v[o]?{id:i,x:v[o+1],y:v[o+2],w:v[o+3],h:v[o+4]}:null)}
+  for(let i=0;i<v[1];i++)doors.push({from:D[5*i],to:D[5*i+1],x:D[5*i+2],y:D[5*i+3]/2,lock:D[5*i+4]});
+  return{people,rooms,doors};
+}
+/* The floor of a room as a small picture, 8 by 4 castle pixels for each dot */
+function shape(id,w,h){
+  let s=shapes.get(id);if(s)return s;const p=e.ce_map_floor(id);if(!p)return null;const f=u8(p,16*w*h).slice(),cells=[];s={cells,w:4*w,h:4*h,tint:{}};
+  for(let i=0;i<f.length;i++)if(f[i])cells.push(i);
+  s.paint=color=>{if(s.tint[color])return s.tint[color];const c=document.createElement('canvas');c.width=4*w;c.height=4*h;const g=c.getContext('2d');g.fillStyle=color;for(const i of cells)g.fillRect(i%(4*w),i/(4*w)|0,1,1);return s.tint[color]=c};
+  shapes.set(id,s);return s;
+}
+/* Rooms above each other can't be shown together: go from door to door, and leave out what is on top of something */
+function arrange(){guard(()=>{
+  const m=readMap(),me=m.people[follow],next=new Map,used=new Set,shown=[],queue=[],seen=new Set;
+  for(const d of m.doors){if(!next.has(d.from))next.set(d.from,[]);next.get(d.from).push(d)}
+  if(me.room>=0)queue.push(me.room);else for(const d of m.doors)if(d.to<0)queue.push(d.from);
+  for(const id of queue)seen.add(id);
+  const near=new Set;for(const d of m.doors)if(known.has(d.from)&&d.to>=0)near.add(d.to);
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i],r=m.rooms[id];if(!r||!(known.has(id)||near.has(id)||id===me.room))continue;
+    const s=shape(id,r.w,r.h);if(!s)continue;let over=0;const cells=s.cells.map(c=>(r.y*4+(c/s.w|0))*4096+r.x*4+c%s.w);
+    for(const c of cells)if(used.has(c))over++;if(over>cells.length*.2)continue;
+    for(const c of cells)used.add(c);shown.push({r,s,known:known.has(id),name:sentence(text(e.ce_room_name(id)))});
+    if(known.has(id))for(const d of next.get(id)||[])if(d.to>=0&&!seen.has(d.to)){seen.add(d.to);queue.push(d.to)}
+  }
+  const ids=new Set(shown.filter(q=>q.known).map(q=>q.r.id));
+  mapped={me,shown,ids,all:new Set(shown.map(q=>q.r.id)),people:m.people,doors:m.doors.filter(d=>ids.has(d.from))};look={x:me.x,y:me.y};
+  const at=me.gone?'gone':me.room===-1?'outside':me.room===-2?'in a tunnel':sentence(text(e.ce_room_name(me.room)))||'in a room';
+  $('where').textContent=NAMES[follow]+': '+at;
+  faces.forEach((b,i)=>{const from=buttons['p'+(i+1)].canvas,c=b.firstChild;c.width=from.width;c.height=from.height;if(from.width)c.getContext('2d').drawImage(from,0,0);b.classList.toggle('lit',i===follow)});
+  drawMap()})}
+function drawMap(){
+  const w=plan.clientWidth,h=plan.clientHeight,dpr=Math.min(devicePixelRatio||1,3),g=plan.getContext('2d'),z=Math.max(.3,Math.min(.5,w/1700));if(!w||!mapped)return;
+  plan.width=w*dpr;plan.height=h*dpr;g.setTransform(dpr*z,0,0,dpr*z,dpr*(w/2-look.x*z),dpr*(h/2-look.y*z));g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  const grounds=shape(-1,84,72);g.drawImage(grounds.paint('#23271f'),0,0,84*32,72*16);
+  for(const q of mapped.shown)g.drawImage(q.s.paint(q.r.id===mapped.me.room?'#f1dfae':q.known?['#c9b27c','#bba36c','#d3be8c'][q.r.id%3]:'#4a4638'),q.r.x*32,q.r.y*16,q.r.w*32,q.r.h*16);
+  for(const d of mapped.doors){g.fillStyle=d.lock?LOCK[d.lock]:'#7a5a34';const k=d.lock?5/z:3/z;g.beginPath();g.rect(d.x-k,d.y-k,2*k,2*k);g.fill();g.lineWidth=1/z;g.strokeStyle='#12120f';g.stroke()}
+  g.setTransform(dpr,0,0,dpr,0,0);const at=(x,y)=>[w/2+(x-look.x)*z,h/2+(y-look.y)*z],taken=[],labels=[];
+  const free=(x,y,a,b)=>{if(taken.some(t=>Math.abs(t[0]-x)<(t[2]+a)/2&&Math.abs(t[1]-y)<(t[3]+b)/2))return false;taken.push([x,y,a,b]);return true};
+  mapped.people.forEach((p,i)=>{
+    if(p.gone||p.room===-2||(p.room>=0&&!mapped.all.has(p.room)))return;let[x,y]=at(p.x,p.y);while(!free(x,y,24,24))x+=26;
+    g.save();g.beginPath();g.arc(x,y,12,0,7);g.fillStyle='#12120f';g.fill();g.save();g.clip();const c=buttons['p'+(i+1)].canvas;if(c.width)g.drawImage(c,x-12,y-12,24,24);g.restore();
+    g.lineWidth=i===follow?3:1.5;g.strokeStyle=i===follow?'#7ddb5c':'#ede0bd';g.stroke();g.restore()});
+  g.font='600 11px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  for(const q of [...mapped.shown].sort((a,b)=>(b.r.id===mapped.me.room)-(a.r.id===mapped.me.room))){if(!q.known||!q.name)continue;
+    const[x,y0]=at((q.r.x+q.r.w/2)*32,(q.r.y+q.r.h/2)*16),a=g.measureText(q.name).width+6;let y=y0;if(labels.some(l=>l[0]===q.name&&Math.hypot(l[1]-x,l[2]-y)<95))continue;if(!free(x,y,a,14)){y+=15;if(!free(x,y,a,14))continue}
+    labels.push([q.name,x,y]);g.lineWidth=3;g.strokeStyle='rgba(18,18,15,.85)';g.strokeText(q.name,x,y);g.fillStyle='#fff';g.fillText(q.name,x,y)}
+}
+function openMap(){if(status[0]!==PLAYING)return;guard(()=>{noteRooms();follow=status[1];releaseAll();$('map').showModal();arrange()})}
+buttons.map.el.addEventListener('click',openMap);
+{let from=null;plan.addEventListener('pointerdown',x=>{from={x:x.clientX,y:x.clientY,look:{...look}};try{plan.setPointerCapture(x.pointerId)}catch(_){}});
+ plan.addEventListener('pointermove',x=>{if(!from)return;const z=Math.max(.3,Math.min(.5,plan.clientWidth/1700));look={x:from.look.x-(x.clientX-from.x)/z,y:from.look.y-(x.clientY-from.y)/z};drawMap()});
+ for(const t of['pointerup','pointercancel'])plan.addEventListener(t,()=>from=null)}
+
+/* The countdown to a roll call, and to when prisoners have to be in their quarters */
+function showDue(on){
+  const el=$('due'),[kind,minutes,missing,doors,dx,dy]=on?new Int32Array(mem.buffer,e.ce_get_due(),7):[0],me=missing>>status[1]&1;
+  const show=kind&&missing&&(kind===1?minutes<=20:minutes<=10)&&box.hidden;if(el.hidden===!!show)el.hidden=!show;if(!show)return;
+  const others=NAMES.filter((_,i)=>i!==status[1]&&missing>>i&1),when=minutes<1?'now':'in '+minutes+' min';let s=(kind===1?'Roll call ':'Back to quarters ')+when;
+  if(me)s+=doors?'. '+(kind===1?'Courtyard: ':'Your quarters: ')+ARROWS[(Math.round(Math.atan2(dy/2,dx)/(Math.PI/4))+8)%8]+' '+doors+(doors>1?' doors':' door'):kind===1?'. Go to the courtyard':'. Go to your quarters';
+  if(others.length)s+='. '+(me?'Also missing: ':'Missing: ')+others.join(', ');
+  if(el.textContent!==s)el.textContent=s;el.className=minutes<=5?'soon':'';
+}
+
 /* Radar: guards nearby. The box is as far as they notice somebody, in the same proportions as the castle's floor. */
 const DANGER=['','Restricted area','Restricted area. Guard in the next room','Guard close by. Get out of here','Spotted! Get out of his sight','Stop moving, or he will shoot'];
 const radar=$('radar'),pen=radar.getContext('2d');let danger=0;
@@ -345,14 +481,17 @@ function drawRadar(v,now){
 /* The Peek button lights up next to a locked door. The answer goes away after a while, or in another room. */
 function lookAround(now){
   const on=status[0]===PLAYING;
-  if(radar.hidden===on)radar.hidden=!on;
+  if(radar.hidden===(on&&!expert()))radar.hidden=!on||expert();
   if(now-checked>60||!on){checked=now;
-    const v=on?new Int32Array(mem.buffer,e.ce_get_radar(),3+3*64):[0],level=v[0];if(on)drawRadar(v,now);
+    const v=on&&!expert()?new Int32Array(mem.buffer,e.ce_get_radar(),3+3*64):[0],level=v[0];if(on&&!expert())drawRadar(v,now);showDue(on);if(on)noteRooms();
+    const bad=status[0]!==TITLE&&!expert()&&e.ce_bad_news()&&e.ce_can_rewind();$('undo').hidden=!bad;if(bad)$('undo').textContent='Rewind '+bad+' seconds';$('settle').hidden=status[0]!==MENU;
     if(level!==danger){
       if(level>danger&&level>2&&e.ce_haptics_enabled())try{navigator.vibrate?.(level>3?[80,60,80]:60)}catch(_){}
       danger=level;$('warn').hidden=!level;$('warn').textContent=DANGER[level];$('warn').className=level>2?'hot':'';$('edge').className=level>3?'hot':level>2?'near':''}
     const near=on&&!!readDoor().lock;if(near!==doorNear){doorNear=near;buttons.peek.el.classList.toggle('lit',near)}
   }
+  const walk=on?new Int32Array(mem.buffer,e.ce_get_walk(),3):[0],goal=$('goal');goal.hidden=!walk[0];
+  if(walk[0]){const[x,y]=toScreen(walk[1],walk[2]/2);goal.style.transform='translate('+x+'px,'+y+'px)'}
   if(!$('peek').hidden&&(now>peekUntil||!on||whereAmI()!==peekRoom))$('peek').hidden=true;
 }
 for(let i=1;i<5;i++)buttons['p'+i].el.classList.add('face');
@@ -391,13 +530,14 @@ function layout(){
   views.middle=tall?box[1]+box[3]/2:(h-20)/2;
   const ez=Math.min(w/340,h/216);views.picture=crop([0,0,w,h],ez,240,136,0,0,W,H);shown=null;
   const right=w-Math.max(sr,14),left=Math.max(sl,14),x=right-40*k,y=h-Math.max(sb,14)-44*k;
-  const at={use:[x,y],run:[x-74*k,y+10*k],take:[x-60*k,y-54*k],drop:[x+4*k,y-74*k],next:[x,y-144*k],lookout:[x-66*k,y-118*k],sleep:[x-122*k,y-38*k],peek:[x-130*k,y-100*k],menu:[left+22*k,top],pause:[left+74*k,top],zoom:[left+126*k,top],hint:tall&&w<700?[right-23*k,top+56*k]:[left+178*k,top]};
+  const at={use:[x,y],run:[x-74*k,y+10*k],take:[x-60*k,y-54*k],drop:[x+4*k,y-74*k],next:[x,y-144*k],lookout:[x-66*k,y-118*k],sleep:[x-122*k,y-38*k],peek:[x-130*k,y-100*k],menu:[left+22*k,top],pause:[left+74*k,top],zoom:[left+126*k,top],...(tall&&w<700?{map:[right-127*k,top+56*k],hint:[right-75*k,top+56*k],rewind:[right-23*k,top+56*k]}:{map:[left+22*k,top+52*k],hint:[left+74*k,top+52*k],rewind:[left+126*k,top+52*k]})};
   for(let i=0;i<4;i++)at['p'+(i+1)]=[tall&&w<700?right-22-(3-i)*52:w/2+(i-1.5)*52*k,top];
   for(const id in at){const o=buttons[id],d=o.size*k;Object.assign(o.el.style,{width:d+'px',height:d+'px',left:at[id][0]-d/2+'px',top:at[id][1]-d/2+'px'})}
   /* The warning goes right above the status bar. In the original look, that bar is part of the picture. */
   $('warn').style.bottom=(tall?Math.max(sb,14)+224*k+58:Math.max(sb,8)+58)+'px';
   Object.assign(radar.style,tall?{left:left+'px',right:'auto',top:top+30*k+'px'}:{left:'auto',right:w-right+'px',top:Math.max(st,8)+'px'});
   $('peek').style.top=top+(tall&&w<700?112:32)*k+'px';
+  $('due').style.top=top+(tall&&w<700?112:32)*k+'px';if($('map').open)drawMap();
   $('name').style.top=Math.max(st+6,y0+(36*z)/2-(spare>80?30:14))+'px';
   const t=$('title').style;if(spare>150){t.top=y0+ph+18+'px';t.bottom='auto'}else{t.top='auto';t.bottom=Math.max(sb,10)+'px'}
   if(alive)draw();
@@ -406,13 +546,20 @@ function layout(){
 /* Outside of the buttons: a floating stick on the left, and taps on the picture */
 const R=52,base=$('base'),knob=$('knob');let stick=null;
 function endStick(){stick=null;base.style.display=knob.style.display='none';if(alive)e.ce_set_stick(0,0)}
+/* Between the screen and the castle */
+function lens(){
+  if(isHd()){const s=hd.scene();return{x:s.x,y:s.y-14,cx:root.clientWidth/2,cy:views.middle,k:scale||views.hd}}
+  const v=view(),s=new Int32Array(mem.buffer,e.ce_get_scene(0),6);return{x:v[0]-s[4]+80,y:v[1]-s[5]+44,cx:v[4],cy:v[5],k:v[6]/v[2]};
+}
+const toScreen=(x,y)=>{const l=lens();return[l.cx+(x-l.x)*l.k,l.cy+(y-l.y)*l.k]};
 const tap=(x,y)=>guard(()=>{
-  if(isHd()&&status[0]===PLAYING)return;
   const v=isHd()?full:view(),n=views.panel,p=v===views.castle&&y>n[5]-10?n:v;
+  if(status[0]===PLAYING&&(isHd()||p!==n&&p[1]+(y-p[5])*p[3]/p[7]<238)){
+    if(settings.controls==='stick')return;const l=lens();e.ce_walk(Math.round(l.x+(x-l.cx)/l.k),Math.round(2*(l.y+(y-l.cy)/l.k)));return}
   e.ce_tap(p[0]+(x-p[4])*p[2]/p[6],p[1]+(y-p[5])*p[3]/p[7])});
 root.addEventListener('pointerdown',x=>{
   if(x.target.closest('button'))return;x.preventDefault();padOff=false;
-  if(!stick&&status[0]===PLAYING&&x.clientX<root.clientWidth*.45)stick={id:x.pointerId,x:x.clientX,y:x.clientY,t:x.timeStamp,moved:false};
+  if(!stick&&settings.controls!=='tap'&&status[0]===PLAYING&&x.clientX<root.clientWidth*.45)stick={id:x.pointerId,x:x.clientX,y:x.clientY,t:x.timeStamp,moved:false};
   else tap(x.clientX,x.clientY)});
 addEventListener('pointermove',x=>{
   if(!stick||x.pointerId!==stick.id)return;
@@ -442,14 +589,14 @@ function showStatus(){
 }
 
 /* Keyboard */
-const arrows=[0,0,0,0],KEYS={Space:'use',Enter:'use',Escape:'menu',KeyP:'pause',KeyR:'run',KeyT:'take',KeyD:'drop',KeyQ:'prev',KeyE:'next',KeyL:'lookout',KeyS:'sleep',KeyK:'peek',KeyH:'hint',Digit1:'p1',Digit2:'p2',Digit3:'p3',Digit4:'p4'};
+const arrows=[0,0,0,0],KEYS={Space:'use',Enter:'use',Escape:'menu',KeyP:'pause',KeyR:'run',KeyT:'take',KeyD:'drop',KeyQ:'prev',KeyE:'next',KeyL:'lookout',KeyS:'sleep',KeyK:'peek',KeyH:'hint',KeyM:'map',Backspace:'rewind',Digit1:'p1',Digit2:'p2',Digit3:'p3',Digit4:'p4'};
 function key(x,down){
   if(document.querySelector('dialog[open]')||x.metaKey||x.ctrlKey||x.target.closest?.('.p'))return;
   const a=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(x.code);
   if(a>=0){x.preventDefault();if(status[0]===MENU||!down){if(a>1)set(a===2?B.take:B.drop,down)}if(status[0]!==MENU){arrows[a]=down;if(alive)e.ce_set_stick(arrows[1]-arrows[0],arrows[3]-arrows[2])}return}
   const b=KEYS[x.code];if(b===undefined||x.repeat)return;x.preventDefault();host(B[b],down)}
 addEventListener('keydown',x=>key(x,1));addEventListener('keyup',x=>key(x,0));
-function host(b,down){if(b===B.peek||b===B.hint){if(down)b===B.peek?peek():hint();return}if(status[0]===TITLE){if(down&&b===B.use)start()}else set(b,down)}
+function host(b,down){if(b>=99){if(down&&!(expert()&&b!==B.map))({[B.peek]:peek,[B.hint]:hint,[B.map]:openMap,[B.rewind]:rewind})[b]();return}if(status[0]===TITLE){if(down&&b===B.use)start()}else set(b,down)}
 
 /* Game controllers, with the same layout as the desktop version */
 const MAP=['use','cancel','sleep',null,'pprev','pnext','lookout','run','pause','menu','hint','peek','take','drop','prev','next'];let held=[],moved=false;
@@ -479,7 +626,10 @@ function frame(now){
   requestAnimationFrame(frame);
   if(!alive||document.hidden){last=0;return}
   const t=last?(now-last)/1000:1/60;if(last)watchSpeed(now-last);last=now;
-  guard(()=>{pollPads();const stepped=e.ce_advance(t);if(e.ce_error())return stop();showStatus();if(stepped&&hd)hd.step();if(stepped||isHd())draw(now);feedAudio();showPanel();lookAround(now);
+  guard(()=>{
+    /* The game waits while the map or the settings are open */
+    if(status[0]!==TITLE&&document.querySelector('dialog[open]')){feedAudio();return}
+    pollPads();const stepped=e.ce_advance(t);if(e.ce_error())return stop();showStatus();if(stepped&&hd)hd.step();if(stepped||isHd())draw(now);feedAudio();showPanel();lookAround(now);
     if(status[0]===PLAYING&&now-lastSave>60000){if(lastSave)e.ce_autosave();lastSave=now}
     storeUserFiles()});
 }
@@ -498,7 +648,7 @@ addEventListener('resize',layout);addEventListener('orientationchange',()=>setTi
     const files=JSON.parse($('data').textContent);for(const n in files)addFile(n,bytes(files[n]),0,0);
     $('engine').remove();$('data').remove();loadUserFiles();
     if(!e.web_init(Math.random()*0x7fffffff|0))return stop();
-    alive=true;setUpDisplay();layout();$('message').hidden=true;requestAnimationFrame(frame);
+    alive=true;games=e.ce_games_started();setUpDisplay();useSettings();layout();$('message').hidden=true;requestAnimationFrame(frame);
   }catch(x){console.error(x);stop()}
 })();
 if('serviceWorker' in navigator&&location.hostname.endsWith('.github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1006,7 +1006,7 @@ void cmp_set_overlays()
             io_file = TUNNEL_IO;	// switch IO file
 
         // The relevant bit (byte[0]) from the bitmask must be set
-        bitset = 1 << (readbyte(fbuffer[LOADER], OUTSIDE_OVL_BASE+i));
+        bitset = 1u << (readbyte(fbuffer[LOADER], OUTSIDE_OVL_BASE+i));
         if (!(rem_bitmask & bitset))
             continue;
         // But only if the bit identified by byte[1] is not set
@@ -1870,6 +1870,10 @@ bool move_guards()
     int	 dir_x, dir_y;
 
     kill_motion = false;
+#if defined(COLDITZ_EMBEDDED)
+    static uint32_t easy_step = 0;
+    easy_step++;
+#endif
     for (i=0; i<NB_GUARDS; i++)
     {
         if (opt_thrillerdance && guard(i).is_onscreen)
@@ -1893,6 +1897,12 @@ bool move_guards()
         but_i_just_got_out = false;
 
         // If we have a wait active, decrement it
+#if defined(COLDITZ_EMBEDDED)
+        // When it's easy, guards take twice as long to start running, to aim and to shoot...
+        if ((embed_difficulty == 0) && (guard(i).state & STATE_IN_PURSUIT) && (easy_step & 1))
+            ;
+        else
+#endif
         if (guard(i).wait != 0)
             guard(i).wait--;
 
@@ -2063,7 +2073,12 @@ bool move_guards()
 
         if ((guard(i).state & DEVIATED_FROM_ROUTE) && (!guard(i).reinstantiate))
         {	// Not using the standard route
-            if (guard(i).state & STATE_MOTION)
+            if ((guard(i).state & STATE_MOTION)
+#if defined(COLDITZ_EMBEDDED)
+                // ...and are slower
+                && !((embed_difficulty == 0) && (guard(i).state & STATE_IN_PURSUIT) && (easy_step % 3 == 0))
+#endif
+               )
             {	// Find out if there's an obstacle in the way
                 dir_x = guard(i).speed * dir_to_dx[guard(i).direction];
                 dir_y = guard(i).speed * dir_to_d2y[guard(i).direction];
@@ -2424,6 +2439,10 @@ int16_t check_footprint(int16_t dx, int16_t d2y)
             // we have an exit perhaps
             if (collision(footprint,exit_mask))
             {
+#if defined(COLDITZ_EMBEDDED)
+                if (embed_probing)
+                    return 0x100 + readexit(tile_x+exit_dx[0],tile_y-2) + 1;
+#endif
                 // We need to spare the exit offset value
                 exit_flags_offset = get_exit_offset(tile_x+exit_dx[0],tile_y-2);
                 exit_flags = readbyte(fbuffer[ROOMS], exit_flags_offset);

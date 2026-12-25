@@ -1,15 +1,17 @@
 #!/bin/bash
 # Builds the embedded engine for the current machine and runs its regression tests.
 # Usage: port/tests/run_tests.sh [fuzz steps per seed]
+# ONLY='random|map' runs the tests with such a name, SKIP='...' leaves some out. That way, parts can run at the same time.
 cd "$(dirname "$0")/../.." || exit 1
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 D="$PWD/Colditz Escape"
 STEPS=${1:-20000}
 ${CC:-cc} -std=gnu11 -g -O1 ${SANITIZE--fsanitize=address,undefined} -DCOLDITZ_EMBEDDED -Iport -w \
     conf.c dictionary.c game.c graphics.c getopt.c iniparser.c low-level.c main.c md5.c soundplayer.c \
-    port/softgl.c port/embed.c port/hint.c port/audio_mixer.c port/tests/driver.c -o "$T/drv" -lm -lpthread || exit 1
+    port/softgl.c port/embed.c port/hint.c port/walk.c port/map.c port/audio_mixer.c port/tests/driver.c -o "$T/drv" -lm -lpthread || exit 1
 fail=0; n=0
 t() {   # name, then the script(s) on stdin, separate processes are split by a line with ---
+    if ! grep -qE "${ONLY:-.}" <<<"$1" || { [ -n "$SKIP" ] && grep -qE "$SKIP" <<<"$1"; }; then cat >/dev/null; return; fi
     n=$((n+1)); local out="" part="" ok=1
     while IFS= read -r l || [ -n "$l" ]; do
         if [ "$l" = "---" ]; then
@@ -201,6 +203,13 @@ new
 run 200
 hints
 S
+for c in "walks:tap to walk" "map:the rooms fit together" "rewind:going back 30 seconds" "due:the countdown matches the timetable" "difficulty:slower guards"; do
+fresh; t "${c#*:}" <<S
+new
+run 200
+${c%%:*}
+S
+done
 for s in 1 2 3 4; do fresh; t "random play $s" <<<"wild $s $STEPS"; done
 [ $fail = 0 ] && echo "All $n tests passed" || echo "Some tests failed"
 exit $fail

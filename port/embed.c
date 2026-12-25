@@ -172,6 +172,125 @@ void embed_fatal(const char* file, int line)
 const char* ce_error(void) { return error[0] ? error : NULL; }
 
 /*
+ * Rewinding. Saved games are kept for the last minute, as files that hosts don't store.
+ */
+#define REWIND_SLOTS    14
+#define REWIND_EVERY    5000            /* in game time, ms */
+#define REWIND_TO       28000
+extern bool can_consume_key;
+static uint64_t rewind_time[REWIND_SLOTS];  /* game time + 1, 0: empty */
+static uint64_t rewind_now;
+static int      games_started;
+int             embed_difficulty = CE_NORMAL;
+
+static const char* rewind_name(int i)
+{
+    static char name[16];
+    snprintf(name, sizeof(name), "rewind%02d.tmp", i);
+    return name;
+}
+
+static void forget_rewind(void) { memset(rewind_time, 0, sizeof(rewind_time)); }
+
+static void keep_for_rewind(void)
+{
+    int i, slot = 0;
+    uint64_t newest = 0;
+    /* another game was loaded or started */
+    if (game_time < rewind_now || game_time > rewind_now + 2000)
+        forget_rewind();
+    rewind_now = game_time;
+    if (!embed_playing() || !can_consume_key || static_screen_func != NULL)
+        return;
+    for (i = 0; i < NB_NATIONS; i++)
+        if ((guy(i).state & STATE_SHOT) && !p_event[i].killed)
+            return;     /* falling */
+    for (i = 0; i < REWIND_SLOTS; i++)
+    {
+        if (rewind_time[i] > newest)
+            newest = rewind_time[i];
+        if (rewind_time[i] < rewind_time[slot])
+            slot = i;
+    }
+    if (newest && game_time + 1 < newest + REWIND_EVERY)
+        return;
+    rewind_time[slot] = save_game((char*)rewind_name(slot)) ? game_time + 1 : 0;
+}
+
+/* The youngest one that is old enough, or the oldest one */
+static int rewind_slot(void)
+{
+    int i, best = -1;
+    for (i = 0; i < REWIND_SLOTS; i++)
+    {
+        bool old, best_old;
+        if (!rewind_time[i])
+            continue;
+        old = rewind_time[i] + REWIND_TO <= game_time;
+        best_old = best >= 0 && rewind_time[best] + REWIND_TO <= game_time;
+        if (best < 0 || (old && (!best_old || rewind_time[i] > rewind_time[best])) || (!old && !best_old && rewind_time[i] < rewind_time[best]))
+            best = i;
+    }
+    return best;
+}
+
+int ce_can_rewind(void)
+{
+    int i = rewind_slot();
+    if (!running || intro || game_menu || paused || i < 0)
+        return 0;
+    i = (int)((game_time + 1 - rewind_time[i])/1000);
+    return i < 2 ? 0 : i;
+}
+
+bool ce_bad_news(void)
+{
+    return running && !intro && (game_over || (!(game_state & GAME_STATE_ACTION) && !game_menu && !paused &&
+        (current_picture == TO_SOLITARY || current_picture == PRISONER_SHOT || current_picture == REQUIRE_PAPERS)));
+}
+
+bool ce_rewind(void)
+{
+    int i, slot = rewind_slot();
+    if (!ce_can_rewind())
+        return false;
+    ce_release_all();
+    if (setjmp(fatal_jump))
+    {
+        running = false;
+        return false;
+    }
+    if (!load_game((char*)rewind_name(slot)))
+        return false;
+    if (game_over || game_won)
+        mod_release();
+    static_screen_func = NULL;
+    current_picture = 1;        /* neither REQUIRE_PAPERS, which leads to another one, nor bad news */
+    if (game_state & GAME_STATE_ACTION)
+        game_state = GAME_STATE_ACTION;
+    else
+    {   /* from a picture, fade to the game */
+        game_state = GAME_STATE_STATIC_PIC;
+        picture_state = GAME_FADE_IN_START;
+    }
+    last_key_used = 0;
+    rewind_now = game_time;
+    for (i = 0; i < REWIND_SLOTS; i++)
+        if (rewind_time[i] > game_time + 1)
+            rewind_time[i] = 0;
+    return true;
+}
+
+void ce_set_difficulty(int difficulty) { embed_difficulty = difficulty; }
+int ce_games_started(void) { return games_started; }
+void embed_new_game(void) { games_started++; }
+
+bool embed_playing(void)
+{
+    return running && !intro && game_restart && (game_state & GAME_STATE_ACTION) && !p_event[current_nation].escaped;
+}
+
+/*
  * Start up and main loop
  */
 static void apply_options(void)
@@ -258,6 +377,8 @@ bool ce_advance(double seconds)
     {
         step_nr++;
         process_queue();
+        embed_walk();
+        keep_for_rewind();
         for (i = 0; i < TICKS_PER_STEP; i++)
         {
             clock_ms += TICK_MS;
@@ -287,6 +408,12 @@ const uint32_t* ce_frame(void) { return softgl_frame(); }
 /*
  * Input
  */
+void embed_steer(int x, int y)
+{
+    stick_x = x*1000;
+    stick_y = y*1000;
+}
+
 void ce_set_stick(float x, float y)
 {
     /* 8 equal sectors. A diagonal moves along the castle's isometric walls. */
@@ -295,6 +422,7 @@ void ce_set_stick(float x, float y)
     stick_x = stick_y = 0;
     if (length > 0.3f)
     {
+        ce_walk_stop();
         int s = (int)floorf(atan2f(y, x) / (float)(M_PI/4.0) + 0.5f) & 7;
         stick_x = sector[s][0] * 1000;
         stick_y = sector[s][1] * 1000;
@@ -347,6 +475,7 @@ void ce_release_all(void)
     int i;
     for (i = 0; i < CE_BUTTON_COUNT; i++)
         ce_set_button((ce_button)i, false);
+    ce_walk_stop();
     ce_set_stick(0.0f, 0.0f);
 }
 
@@ -473,7 +602,10 @@ bool ce_copy_sprite(int sid, uint32_t* pixels, size_t max_pixels, int* w, int* h
 void ce_new_game(void)
 {
     if (running && intro)
+    {
+        games_started++;
         press(CE_BUTTON_ACTION);
+    }
 }
 
 bool ce_can_continue(void)

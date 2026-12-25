@@ -20,6 +20,7 @@
  *    peekall          check what ce_peek() says about every locked door
  *    radar            compare the radar's warnings with what a guard does
  *    hints            follow the hints until every prisoner is out
+ *    walks, map, rewind, due, difficulty    tap to walk, floor plan, going back, timetable, slower guards
  *    legacysave F     write a savegame like v1.3 did
  *    expect KEY VALUE check a status field
  */
@@ -220,6 +221,201 @@ static void radar(void)
     printf("%s\n", bad ? "FAIL" : "radar ok");
 }
 
+static void no_guards(void)
+{
+    int i;
+    for (i = 0; i < NB_GUARDS; i++)
+        guard(i).room = ROOM_NO_PROP;
+}
+
+/* Tap on every door without a lock from inside of its room, and see if the prisoner gets through. Then tap around outside. */
+static void walks(void)
+{
+    const ce_map* m = ce_get_map();
+    int i, n, doors = 0, through = 0, steps, near_enough = 0, tries = 0, probing_changes = 0;
+    static ce_map_door list[CE_MAX_MAP_DOORS];
+    opt_no_guards = true;
+    n = m->doors;
+    memcpy(list, m->door, sizeof(list));
+    for (i = rand() % 3; i < n; i += 3)
+    {
+        const ce_map_door* d = &list[i];
+        int from = d->from, x, y;
+        if (d->lock || !m->room[from].placed || from == 0 /* also means nothing */)
+            continue;
+        for (x = 0; x < n && !(d->to < 0 || (list[x].from == d->to && list[x].to == from)); x++);
+        if (x == n)
+            continue;   /* a door that nobody can get to, with nothing behind it */
+        warp(from);
+        if (current_room_index != from)
+            continue;
+        no_guards();
+        prisoner_state = 0;
+        prisoner_speed = (i & 1) + 1;
+        prisoner_fatigue = 0;
+        run(2);
+        no_guards();
+        x = prisoner_x; y = prisoner_2y;
+        doors++;
+        ce_walk(d->x - 32*m->room[from].x, d->y2 - 32*m->room[from].y);
+        if (prisoner_x != x || prisoner_2y != y)
+            probing_changes++;
+        for (steps = 0; steps < 1500 && ce_get_walk()->walking; steps++)
+        {
+            no_guards();
+            run(1);
+        }
+        if (current_room_index == (d->to < 0 ? ROOM_OUTSIDE : d->to))
+            through++;
+        else if (doors - through < 12)
+            printf("room %d door to %d at %d,%d: still in %d at %d,%d\n", from, d->to, d->x - 32*m->room[from].x, d->y2 - 32*m->room[from].y,
+                current_room_index, prisoner_x, prisoner_2y);
+    }
+    for (i = 0; i < 60; i++)
+    {
+        int x, y;
+        if (i % 6 == 0 || current_room_index != ROOM_OUTSIDE)
+        {
+            warp(29);
+            switch_room(2, false);
+        }
+        no_guards();
+        prisoner_state = 0;
+        prisoner_fatigue = 0;
+        x = prisoner_x + 16 + rand() % 400 - 200;
+        y = prisoner_2y + 8 + rand() % 300 - 150;
+        ce_walk(x, y);
+        for (steps = 0; steps < 900 && ce_get_walk()->walking; steps++)
+            run(1);
+        tries++;
+        if (current_room_index == ROOM_OUTSIDE && abs(prisoner_x + 16 - x) < 24 && abs(prisoner_2y + 8 - y) < 24)
+            near_enough++;
+    }
+    printf("doors %d, through %d; outside %d taps, %d reached\n", doors, through, tries, near_enough);
+    printf("%s\n", probing_changes || through < doors*97/100 || near_enough < tries/3 ? "FAIL" : "walks ok");
+}
+
+/* Everything has a place on the map, and both sides of a door are at the same one (a few rooms have two doors between them) */
+static void check_map(void)
+{
+    const ce_map* m = ce_get_map();
+    int i, j, placed = 0, doors = 0, off = 0, floors = 0;
+    for (i = 0; i < m->rooms; i++)
+        if (m->room[i].placed)
+        {
+            const uint8_t* f = ce_map_floor(i);
+            placed++;
+            for (j = 0; j < 16*m->room[i].w*m->room[i].h && !f[j]; j++);
+            floors += j < 16*m->room[i].w*m->room[i].h;
+        }
+    for (i = 0; i < m->doors; i++)
+        for (j = 0; j < i; j++)
+            if (m->door[i].from == m->door[j].to && m->door[i].to == m->door[j].from)
+            {
+                doors++;
+                off += abs(m->door[i].x - m->door[j].x) > 40 || abs(m->door[i].y2 - m->door[j].y2) > 40;
+            }
+    printf("%d rooms, %d floors, %d doors of %d in two rooms, %d apart\n", placed, floors, doors, m->doors, off);
+    printf("%s\n", placed < 480 || floors < placed || off > 20 ? "FAIL" : "map ok");
+}
+
+static void rewinding(void)
+{
+    int i, bad = 0, x, room;
+    uint64_t then;
+    extern uint64_t game_time;
+    run(60*40);
+    no_guards();
+    if (ce_can_rewind() < 26 || ce_can_rewind() > 36) { printf("%d seconds\n", ce_can_rewind()); bad++; }
+    then = game_time;
+    x = prisoner_x; room = current_room_index;
+    warp(38);
+    guy(current_nation).state |= STATE_IN_PURSUIT;
+    props[current_nation][ITEM_PAPERS] = 5;
+    p_event[current_nation].to_solitary = true;
+    for (i = 0; i < 100; i++) run(1);
+    if (!ce_rewind()) bad++;
+    run(120);
+    if (current_room_index != room || prisoner_x != x || props[current_nation][ITEM_PAPERS] || (prisoner_state & (STATE_IN_PURSUIT|STATE_IN_PRISON)) ||
+        game_time > then || !(game_state & GAME_STATE_ACTION)) { printf("not back: room %d state %x\n", current_room_index, prisoner_state); bad++; }
+    /* everybody is shot: the game is over, but not if we go back */
+    run(60*8);
+    for (i = 0; i < NB_NATIONS; i++) { guy(i).state |= STATE_SHOT; p_event[i].killed = true; }
+    run(200);
+    if (!game_over) { printf("not over\n"); bad++; }
+    if (!ce_rewind()) { printf("no way back from the end\n"); bad++; }
+    run(200);
+    if (game_over || is_dead || !(game_state & GAME_STATE_ACTION)) { printf("still over\n"); bad++; }
+    printf("%s\n", bad ? "FAIL" : "rewind ok");
+}
+
+/* The countdown against what happens */
+static void due(void)
+{
+    int i, bad = 0, last = -1, kinds = 0, at_zero = 0;
+    for (i = 0; i < 6000 && at_zero < 5; i++)
+    {
+        extern uint64_t last_ctime;
+        const ce_due* d = ce_get_due();
+        if (d->kind)
+        {
+            kinds |= d->kind;
+            if (last >= 0 && d->minutes > last)
+            {   /* that time has come */
+                if (last > 1) { printf("skipped from %d to %d\n", last, d->minutes); bad++; }
+                at_zero++;
+            }
+            if (d->minutes > 720) bad++;
+            last = d->minutes;
+        }
+        no_guards();
+        if (!(game_state & GAME_STATE_ACTION)) { ce_tap(10, 10); }
+        last_ctime = 0;     /* a minute goes by every time the clock looks */
+        run(6);
+    }
+    if (at_zero < 5 || kinds != 3) { printf("only %d, kinds %d\n", at_zero, kinds); bad++; }
+    printf("%s\n", bad ? "FAIL" : "timetable ok");
+}
+
+/* An easy guard needs longer to get to the prisoner. How far a guard gets in 40 steps, from a place next to him. */
+static int chase(int level, int dx, int d2y)
+{
+    int x, y;
+    ce_set_difficulty(level);
+    warp(29);
+    switch_room(2, false);
+    opt_no_guards = true;
+    ce_walk(prisoner_x - 40, prisoner_2y + 100);
+    run(200);
+    opt_no_guards = false;
+    no_guards();
+    prisoner_state = STATE_IN_PURSUIT;
+    guard(0).state = 0; guard(0).wait = 0; guard(0).go_on = 1000; guard(0).spent_in_room = 1000;
+    guard(0).room = current_room_index;
+    guard(0).px = x = prisoner_x + 16 + dx;
+    guard(0).p2y = y = prisoner_2y + 8 + d2y;
+    run(40);
+    x = abs(guard(0).px - x);
+    y = abs(guard(0).p2y - y);
+    return x > y ? x : y;
+}
+
+static void difficulty(void)
+{
+    static const int8_t at[8][2] = { {100,0}, {100,100}, {0,100}, {-100,100}, {-100,0}, {-100,-100}, {0,-100}, {100,-100} };
+    int i, moved = 0, slower = 0;
+    for (i = 0; i < 8; i++)
+    {   /* some of these are in walls */
+        int normal = chase(CE_NORMAL, at[i][0], at[i][1]), easy = chase(CE_EASY, at[i][0], at[i][1]);
+        printf("normal %d, easy %d\n", normal, easy);
+        if (normal < 20)
+            continue;
+        moved++;
+        slower += easy > 5 && easy <= normal*9/10;
+    }
+    printf("%s\n", moved && slower == moved ? "difficulty ok" : "FAIL");
+}
+
 /* Do what the hints say, by the book: go through the doors they name and take the items. Everybody has to get to the gate. */
 static void follow_hints(void)
 {
@@ -346,7 +542,10 @@ static void fuzz(unsigned seed, int n, bool wild)
         if (wild && ce_error() == NULL)
         {
             ce_get_status(&s);
-            if (rand() % 20 == 0) { ce_peek(); ce_get_radar(); ce_get_hint(); }
+            if (rand() % 20 == 0) { ce_peek(); ce_get_radar(); ce_get_hint(); ce_get_due(); ce_get_map(); }
+            if (rand() % 15 == 0) ce_walk(prisoner_x + rand() % 300 - 150, prisoner_2y + rand() % 300 - 150);
+            if (rand() % 400 == 0) ce_rewind();
+            if (rand() % 300 == 0) ce_set_difficulty(rand() % 3);
             if (s.phase == CE_PHASE_PLAYING && rand() % 200 == 0) random_exit();
             if (s.phase == CE_PHASE_PLAYING && rand() % 400 == 0) props[current_nation][1 + rand() % 13] += 1;
         }
@@ -401,6 +600,11 @@ int main(int argc, char** argv)
         else if (!strncmp(line, "peekall", 7)) peek_all();
         else if (!strncmp(line, "radar", 5)) radar();
         else if (!strncmp(line, "hints", 5)) follow_hints();
+        else if (!strncmp(line, "walks", 5)) walks();
+        else if (!strncmp(line, "map", 3)) check_map();
+        else if (!strncmp(line, "rewind", 6)) rewinding();
+        else if (!strncmp(line, "due", 3)) due();
+        else if (!strncmp(line, "difficulty", 10)) difficulty();
         else if (sscanf(line, "outside %d", &n) == 1) printf("outside: %d\n", outside(n));
         else if (sscanf(line, "give %d %d", &i, &n) == 2) { props[current_nation][i] += n; selected_prop[current_nation] = i; }
         else if (sscanf(line, "press %127s", a) == 1)

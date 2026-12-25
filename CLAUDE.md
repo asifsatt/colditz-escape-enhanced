@@ -7,13 +7,14 @@ The first version is a separate project: https://github.com/asifsatt/colditz-esc
 
 - `/*.c`, `/*.h`: the engine. Changes for this port are inside `#if defined(COLDITZ_EMBEDDED)`.
 - `port/`: software renderer, clock, mixer. `port/colditz_embed.h` is the only interface that the page uses.
-  `port/hint.c` works out hints; the radar and Peek are in `port/embed.c`. They only read the game, and never change it.
+  `port/hint.c` works out hints; `port/map.c` has the floor plan and the timetable, `port/walk.c` tap to walk.
+  The radar, Peek, Rewind and difficulty are in `port/embed.c`. Aids only read the game. Only Easy changes the guards, in `move_guards()`.
 - `web/renderer.js`: the HD view (WebGL2). `web/page.html`: buttons, status bar, saves. `web/files.c`: files in memory.
 - `Colditz Escape/`: the 1991 game data. Read only.
 
 ## Commands
 
-- Test the engine after any C change: `CC=gcc port/tests/run_tests.sh` (`run_tests.sh 2000` is quicker).
+- Test the engine after any C change: `CC=gcc port/tests/run_tests.sh` (`run_tests.sh 2000` is quicker, and `ONLY`/`SKIP` pick tests).
 - Build: `pip install ziglang`, then `python3 web/build.py`. New exports go in the list in `web/build.py`.
 
 ## Rules

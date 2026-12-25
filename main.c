@@ -1112,6 +1112,7 @@ void process_menu()
                 }
                 confirm_reset = false;
                 picture_state = GAME_FADE_IN_START;
+                embed_new_game();
 #endif
                 newgame_init();
                 break;

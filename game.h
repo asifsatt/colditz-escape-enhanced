@@ -60,6 +60,9 @@ extern "C" {
 
 #if defined(COLDITZ_EMBEDDED)
 #include "port/softgl.h"
+extern bool embed_probing;
+void embed_new_game(void);
+extern int  embed_difficulty;	// CE_EASY, CE_NORMAL, CE_EXPERT
 #endif
 
 // Checks that an overlay is visible onscreen (with generous margins)

@@ -23,6 +23,7 @@
 #include "../graphics.h"
 #include "../game.h"
 #include "colditz_embed.h"
+#include "embed_internal.h"
 
 extern uint32_t authorized_ptr;
 extern uint8_t  over_prop, over_prop_id;
@@ -36,9 +37,10 @@ extern uint8_t  over_prop, over_prop_id;
 #define NO_KEY      1000                /* cost of a door that can't be opened yet */
 #define VIA_OUTSIDE 8
 
-typedef struct { int16_t from, to; int16_t x, y2; uint8_t lock; } s_door;
-static s_door door[MAX_DOORS];
-static int nb_doors;
+#define door embed_door
+#define nb_doors embed_nb_doors
+s_door embed_door[MAX_DOORS];
+int embed_nb_doors;
 static int cost[NODES], by[NODES];      /* cheapest way to every room, and the door it ends with */
 
 static bool is_door(uint32_t tile)
@@ -50,13 +52,13 @@ static bool is_door(uint32_t tile)
     return false;
 }
 
-static void add_door(int from, int to, int x, int y2, uint8_t flags)
+static void add_door(int from, int to, int nr, int x, int y2, uint8_t flags)
 {
     if (nb_doors < MAX_DOORS)
-        door[nb_doors++] = (s_door){ (int16_t)from, (int16_t)to, (int16_t)x, (int16_t)y2, (flags & 0x10) ? 0 : (flags & 0x60) >> 5 };
+        door[nb_doors++] = (s_door){ (int16_t)from, (int16_t)to, (int16_t)x, (int16_t)y2, (flags & 0x10) ? 0 : (flags & 0x60) >> 5, (uint8_t)nr };
 }
 
-static void find_doors(void)
+void embed_find_doors(void)
 {
     int room, x, y, w, h;
     nb_doors = 0;
@@ -81,12 +83,12 @@ static void find_doors(void)
                 if (to & 0x8000)
                 {
                     int out = (to & 0xF8) >> 3, place = (out == 1 || out == 2) ? YARD : OUTSIDE;
-                    add_door(room, place, 32*x + 16, 32*y + 16, t & 0xFF);
-                    add_door(place, room, 32*readword(fbuffer[ROOMS], 8*out + 6) + 16, 32*readword(fbuffer[ROOMS], 8*out + 4) + 16,
+                    add_door(room, place, nr, 32*x + 16, 32*y + 16, t & 0xFF);
+                    add_door(place, room, nr, 32*readword(fbuffer[ROOMS], 8*out + 6) + 16, 32*readword(fbuffer[ROOMS], 8*out + 4) + 16,
                         readbyte(fbuffer[ROOMS], 8*out));
                 }
                 else if (to < ROOM_TUNNEL)
-                    add_door(room, to, 32*x + 16, 32*y + 16, t & 0xFF);
+                    add_door(room, to, nr, 32*x + 16, 32*y + 16, t & 0xFF);
             }
     }
 }
@@ -140,10 +142,52 @@ static int closest(int item, int max_cost)
     return best;
 }
 
-static void copy_message(char* to, size_t size, int id)
+void embed_copy_message(char* to, size_t size, int id)
 {
     const char* m = (const char*)fbuffer[LOADER] + readlong(fbuffer[LOADER], MESSAGE_BASE + 4*id);
     snprintf(to, size, "%s", ((unsigned char)m[0] < 0x20 && m[0]) ? m + 1 : m);
+}
+
+static int where_am_i(void)
+{
+    if (is_outside && rem_bitmask == readlong(fbuffer[LOADER], REMOVABLES_MASKS_START + 32) && prisoner_x < 0x300)
+        return YARD;
+    return is_inside ? current_room_index : OUTSIDE;
+}
+
+/* The way to a room, or to the courtyard (-1): how many doors, and the first of them */
+void embed_way(int target, int32_t* doors, int32_t* dx, int32_t* dy2, int32_t* lock)
+{
+    int here = where_am_i(), i, n, room, last = -1, best = 1 << 28;
+
+    *doors = *dx = *dy2 = *lock = 0;
+    if (in_tunnel || target == here || (target < 0 && here == OUTSIDE))
+        return;
+    embed_find_doors();
+    find_ways(here);
+    if (target >= 0)
+        last = by[target];
+    else
+        for (i = 0; i + 1 < nb_doors; i++)
+            /* the other side of the door, which is the next one, has to be in the yard */
+            if (door[i].to == OUTSIDE && door[i + 1].x > COURTYARD_MIN_X && door[i + 1].x < COURTYARD_MAX_X &&
+                door[i + 1].y2 > 2*COURTYARD_MIN_Y && door[i + 1].y2 < 2*COURTYARD_MAX_Y && cost[door[i].from] + door_cost(&door[i]) < best)
+            {
+                best = cost[door[i].from] + door_cost(&door[i]);
+                last = i;
+            }
+    for (n = 0; last >= 0 && n < NODES; n++)
+    {
+        const s_door* d = &door[last];
+        ++*doors;
+        *dx = d->x - prisoner_x - 8;
+        *dy2 = d->y2 - prisoner_2y;
+        *lock = d->lock;
+        room = d->from;
+        if (room == here)
+            break;
+        last = by[room];
+    }
 }
 
 const ce_hint* ce_get_hint(void)
@@ -162,7 +206,7 @@ const ce_hint* ce_get_hint(void)
         int id = readword(fbuffer[LOADER], authorized_ptr + 2*i);
         if (id == 0xFFFF)
             id = readbyte(fbuffer[LOADER], AUTHORIZED_NATION_BASE + me);
-        copy_message(h.allowed[h.nb_allowed++], sizeof(h.allowed[0]), id);
+        embed_copy_message(h.allowed[h.nb_allowed++], sizeof(h.allowed[0]), id);
     }
     h.item = ITEM_PAPERS;
     if (prisoner_state & STATE_IN_PRISON)
@@ -189,10 +233,8 @@ const ce_hint* ce_get_hint(void)
         return &h;
     }
 
-    find_doors();
-    here = is_inside ? current_room_index : OUTSIDE;
-    if (is_outside && rem_bitmask == readlong(fbuffer[LOADER], REMOVABLES_MASKS_START + 32) && prisoner_x < 0x300)
-        here = YARD;
+    embed_find_doors();
+    here = where_am_i();
     find_ways(here);
     target = h.has_papers ? GATE_ROOM : closest(ITEM_PAPERS, 1 << 28);
     if (target < 0 || cost[target] >= (1 << 28))
@@ -222,7 +264,7 @@ const ce_hint* ce_get_hint(void)
     }
 
     if (target < ROOM_TUNNEL)
-        copy_message(h.room, sizeof(h.room), readbyte(fbuffer[LOADER], ROOM_DESC_BASE + target));
+        embed_copy_message(h.room, sizeof(h.room), readbyte(fbuffer[LOADER], ROOM_DESC_BASE + target));
     for (room = target, n = 0; room != here && n < NODES; n++)
     {
         const s_door* d = &door[by[room]];

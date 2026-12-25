@@ -178,6 +178,48 @@ typedef struct {
 } ce_hint;
 const ce_hint* ce_get_hint(void);
 
+/* Walk to a place in the castle, or through a door there. The stick takes over. Returns false if there is no way. */
+bool ce_walk(int x, int y2);
+void ce_walk_stop(void);
+typedef struct { int32_t walking, x, y2, door; } ce_walk_state;
+const ce_walk_state* ce_get_walk(void);
+
+/* Floor plan. Rooms are placed in tiles of 32 by 32 units (a unit is a pixel, or half a pixel vertically), on the
+ * grounds of the castle. A door has a place in both of its rooms. */
+#define CE_MAX_MAP_ROOMS 0x203
+#define CE_MAX_MAP_DOORS 1300
+typedef struct { int32_t placed, x, y, w, h; } ce_map_room;
+typedef struct { int32_t from, to /* -1: outside */, x, y2, lock; } ce_map_door;
+typedef struct { int32_t room /* -1: outside, -2: tunnel */, x, y2, gone; } ce_map_prisoner;
+typedef struct {
+    int32_t rooms, doors;
+    ce_map_prisoner prisoner[CE_PRISONERS];
+    ce_map_room room[CE_MAX_MAP_ROOMS];
+    ce_map_door door[CE_MAX_MAP_DOORS];
+} ce_map;
+const ce_map* ce_get_map(void);
+const uint8_t* ce_map_floor(int room);
+const char* ce_room_name(int room);
+
+/* The next time that prisoners have to go somewhere */
+enum { CE_DUE_NOTHING, CE_DUE_ROLL_CALL, CE_DUE_QUARTERS };
+typedef struct {
+    int32_t kind, minutes;
+    int32_t missing;                /* a bit for each prisoner who is at the wrong place for that */
+    int32_t doors, dx, dy2, lock;   /* the way there for the current prisoner, see ce_hint */
+} ce_due;
+const ce_due* ce_get_due(void);
+
+/* Go back to how things were about 30 seconds ago. ce_can_rewind() returns how many seconds it would be, or 0. */
+int  ce_can_rewind(void);
+bool ce_rewind(void);
+bool ce_bad_news(void);            /* a picture says that somebody was caught or shot */
+
+/* Guards who run after somebody are slower, and take longer to shoot, when it is easy */
+enum { CE_EASY, CE_NORMAL, CE_EXPERT };
+void ce_set_difficulty(int difficulty);
+int  ce_games_started(void);        /* changes with every new game */
+
 /* Options picked in the game menu */
 ce_scale ce_scale_mode(void);
 bool ce_haptics_enabled(void);

@@ -12,10 +12,11 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 SOURCES = ["conf.c", "dictionary.c", "game.c", "getopt.c", "graphics.c", "iniparser.c", "low-level.c", "main.c", "md5.c",
-           "soundplayer.c", "port/embed.c", "port/hint.c", "port/softgl.c", "port/audio_mixer.c", "web/files.c"]
+           "soundplayer.c", "port/embed.c", "port/hint.c", "port/walk.c", "port/map.c", "port/softgl.c", "port/audio_mixer.c", "web/files.c"]
 EXPORTS = ["ce_error", "ce_advance", "ce_frame", "ce_set_stick", "ce_set_button", "ce_release_all", "ce_tap", "ce_new_game",
            "ce_can_continue", "ce_continue", "ce_autosave", "ce_scale_mode", "ce_audio_render",
-           "ce_get_scene", "ce_scene_progress", "ce_scene_shown", "ce_fade", "ce_world", "ce_menu_layer", "ce_palette", "ce_get_panel", "ce_peek", "ce_get_radar", "ce_haptics_enabled", "ce_get_hint"]
+           "ce_get_scene", "ce_scene_progress", "ce_scene_shown", "ce_fade", "ce_world", "ce_menu_layer", "ce_palette", "ce_get_panel", "ce_peek", "ce_get_radar", "ce_haptics_enabled", "ce_get_hint", "ce_walk", "ce_walk_stop", "ce_get_walk",
+    "ce_get_map", "ce_map_floor", "ce_room_name", "ce_get_due", "ce_can_rewind", "ce_rewind", "ce_bad_news", "ce_set_difficulty", "ce_games_started"]
 SKIP = {"LOADTUNE.MUS", "SKR_COLD", "STARTSCREEN2-PSP", "RASTERCOLS.BIN", "RECS.BIN", "TUNNELS.BODGE"}
 
 with tempfile.TemporaryDirectory() as tmp:
