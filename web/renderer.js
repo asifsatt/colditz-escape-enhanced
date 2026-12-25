@@ -8,7 +8,7 @@
    2. it is put on the screen at a sub-pixel position, with surface texture, light and shadows
    3. people are drawn from back to front, as distance fields that can be blended from one pose to the next
    4. the parts of the castle that stand in front of somebody are drawn again on top */
-function createRenderer(gl,e,buffer){
+function createRenderer(gl,e,buffer,materials){
 const WW=640,WH=360,PAD=8,UP=4,FINE=6,RANGE=20,MAX_SPRITES=110,MAX_SHADOWS=16,MAX_LIGHTS=4,POSE_MS=125,TURN_MS=70;
 
 /* ---- Shaders ---- */
@@ -87,6 +87,82 @@ void main(){vec2 at=gl_FragCoord.xy,size=vec2(textureSize(pic,0));vec3 w=way(at/
  float off=length(c-mix(a,b,clamp(f,0.,1.)))/(sqrt(l)+.02);
  color=vec4(mix(c,e,w.z*smoothstep(.004,.02,l)*(1.-smoothstep(.12,.35,off))),1.);if(useShape>.5)color.a=texture(shape,at/size).a;}`;
 
+/* The Remake graphics. pic: the castle, with every surface in its plain colour. stuff: what each original pixel is made of (materials.py) */
+const REMAKE=`#version 300 es
+precision highp float;precision highp int;uniform sampler2D pic,stuff,plain;uniform vec4 where;uniform vec2 zero;out vec4 color;
+float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float px;
+float line(float d,float w){return 1.-smoothstep(w,w+px*1.3,abs(d));}
+int stuffAt(ivec2 i){return int(texelFetch(stuff,clamp(i,ivec2(0),ivec2(${WW-1},${WH-1})),0).r*255.+.5);}
+bool ground(int m){return m>0&&m<6||m==13;}
+/* A board: where across it (0 to 1), and along it */
+float board(float v,float along,float size,float id,float seam){
+ float grain=noise(vec2(along*.09+id*17.,v*size*2.6+id*5.))*.6+noise(vec2(along*.35,v*size*7.+id*9.))*.4,ring=sin((v*size+1.6*noise(vec2(along*.05+id*7.,v*1.3+id)))*5.5);
+ float k=noise(vec2(along*.045+id*31.,id*3.7));vec2 q=vec2((fract(along*.045+id*.7)-.5)*22.,(v-.5-.2*(k-.5))*size);float knot=step(.66,hash(vec2(floor(along*.045+id*.7),id)))*(1.-smoothstep(.2,1.3,length(q*vec2(.6,1.2))));
+ float t=(.8+.34*hash(vec2(id,3.1)))*(.86+.24*grain+.035*ring)*(1.-.42*knot);
+ float d=min(v,1.-v)*size;t*=1.-.72*(1.-smoothstep(seam,seam+max(px,.16),d));t*=1.+.17*(1.-smoothstep(0.,.55,abs(v*size-seam-.45)));return t;}
+void main(){
+ px=1./where.x;vec2 w=gl_FragCoord.xy*px+where.yz,p=w-zero;ivec2 at=ivec2(floor(w));vec3 c=texture(pic,gl_FragCoord.xy/vec2(textureSize(pic,0))).rgb;
+ int m=0;float best=1e3,off=1.;
+ for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 i=clamp(at+ivec2(x,y),ivec2(0),ivec2(${WW-1},${WH-1}));vec3 d=abs(texelFetch(plain,i,0).rgb-c);float e=d.r+d.g+d.b,s=e+.035*length(vec2(i)+.5-w);if(s<best){best=s;off=e;m=stuffAt(i);}}
+ float a=p.x*.5+p.y,b=p.y-p.x*.5,t=1.;vec3 tint=vec3(1.);vec2 q=p+4000.;
+ if(m==1){ /* floor boards */
+  float r=floor(b/5.4),v=fract(b/5.4),l=(a+hash(vec2(r,1.7))*90.)/54.,n=floor(l),x=(l-n)*54.;t=board(v,a,5.4,r*7.+n*3.1,.1);
+  float j=min(x,54.-x);t*=1.-.68*line(j,.1);vec2 nail=vec2(j-1.6,(abs(v-.5)-.27)*5.4*.9);t*=1.-.6*(1.-smoothstep(.2,.2+px*1.3,length(nail)));tint=mix(vec3(1.06,1.,.92),vec3(.95,1.,1.06),hash(vec2(r,n)));t*=1.07;
+ }else if(m==2||m==3){ /* cobbles */
+  float r=floor(b/5.2),l=a/8.4+hash(vec2(r,9.))*.6+mod(r,2.)*.5,n=floor(l);vec2 f=vec2((l-n-.5)*8.4,(b/5.2-r-.5)*5.2);float h=hash(vec2(r,n)),h2=hash(vec2(n,r+7.));
+  vec2 z=vec2(3.75-.5*h,2.2-.3*h2);vec2 e=abs(f-vec2(h2-.5,h-.5)*.35)-z+1.15;float d=length(max(e,0.))+min(max(e.x,e.y),0.)-1.15;d+=.3*(noise(q*.9)-.5);
+  float dome=clamp(-d/1.5,0.,1.);vec2 g=f/z;float lit=dot(g,vec2(-.32,-.5));                              /* light from the upper left */
+  t=mix(.36+.12*noise(q*2.1),(.86+.34*h)*(.72+.34*sqrt(dome)+.3*lit*(1.-.6*dome))*(.86+.18*noise(q*1.3)+.12*noise(q*4.7)),1.-smoothstep(-px,px*1.2,d));tint=mix(vec3(1.05,1.,.93),vec3(.93,.99,1.07),h2);t*=1.12;
+ }else if(m==4||m==5){ /* grass */
+  t=.62+.3*noise(q*.13)+.22*noise(q*.5);
+  for(int k=0;k<3;k++){vec2 g=(q+float(k)*vec2(3.7,5.3))/vec2(1.5,3.);vec2 i=floor(g);
+   for(int y=0;y<2;y++)for(int x=-1;x<2;x++){vec2 j=i+vec2(x,y);float h=hash(j+float(k)*13.),lean=(h-.5)*1.5;vec2 u=(g-j-vec2(h,-hash(j.yx)*.6))*vec2(1.5,3.);float up=clamp(-u.y/3.2+.3,0.,1.),e=abs(u.x-lean*up*up)-.3*(1.-up);
+    if(u.y<1.&&u.y>-2.4)t=mix(t,.68+.75*up*(.6+.6*h),(1.-smoothstep(0.,px*1.3,e))*.8);}}
+  c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.86,1.08,.5),.6);tint=mix(vec3(1.12,1.02,.75),vec3(.9,1.,.95),noise(q*.21));
+ }else if(m==6||m==7){ /* rubble */
+  vec2 g=q/vec2(7.4,5.2),i=floor(g);float d1=9.,d2=9.;vec2 id=i,o=vec2(0.);
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 j=i+vec2(x,y);vec2 u=j+vec2(.18)+.64*vec2(hash(j),hash(j+37.))-g;vec2 s=abs(u)*vec2(1.,.95);float d=pow(pow(s.x,2.6)+pow(s.y,2.6),1./2.6);if(d<d1){d2=d1;d1=d;id=j;o=u;}else d2=min(d2,d);}
+  float edge=(d2-d1)*5.+.5*(noise(q*1.1)-.5),h=hash(id+5.),dome=clamp(edge/2.2,0.,1.),lit=dot(o,vec2(.55,.8));
+  t=(.74+.52*h)*(.7+.36*sqrt(dome)+.42*lit*(1.-.45*dome))*(.8+.22*noise(q*.8)+.2*noise(q*3.3));t=mix(.5+.14*noise(q*2.7),t,smoothstep(.35,.35+max(px*4.,.35),edge));
+  tint=mix(vec3(1.09,1.01,.9),vec3(.93,.99,1.06),hash(id+91.));t*=1.1;
+ }else if(m==8){ /* roof tiles */
+  float r=floor(p.y/4.2),v=p.y/4.2-r,l=p.x/5.+mod(r,2.)*.5,n=floor(l),x=l-n-.5,h=hash(vec2(r,n));float e=v-(.98-1.1*x*x);
+  if(e>0.){v=e;h=hash(vec2(r+1.,floor(l+.5)));}t=(.95+.6*h)*(.62+.7*v)*(.85+.25*noise(q*1.7));t*=1.-.55*line(e,.05);t*=1.-.35*line(abs(x)-.5,.04)*step(e,0.);tint=mix(vec3(1.1,.98,.9),vec3(.95,1.,1.05),h);t*=1.15;
+ }else if(m==9){ /* wallpaper: stripes with a small flower */
+  float x=mod(p.x,14.)-7.;t=.97+.1*step(abs(x),3.2)+.05*(noise(q*.3)-.5)+.05*(noise(q*5.)-.5);t*=1.-.13*line(abs(x)-3.2,.12);
+  vec2 f=vec2(x,mod(p.y+floor(p.x/14.)*8.,16.)-8.);float an=atan(f.y,f.x),fl=length(f)-1.7-.75*cos(an*4.);t*=1.+.2*(1.-smoothstep(0.,px*1.5,fl))-.28*(1.-smoothstep(0.,px*1.5,length(f)-.55));t*=1.+.14*line(length(f*vec2(1.,.62))-3.6,.1);tint=vec3(1.03,1.,.94);t*=1.05;
+ }else if(m==10||m==11){float r=floor(p.x/6.4);t=board(fract(p.x/6.4),p.y,6.4,r+3.,.12)*1.08;}
+ else if(m==12){float r=floor(p.y/5.3),l=(p.x+hash(vec2(r,4.))*70.)/62.,n=floor(l);t=board(fract(p.y/5.3),p.x,5.3,r*5.+n,.14)*1.08;t*=1.-.6*line((l-n-.5)*62.,.12);}
+ else if(m==13){ /* carpet */
+  vec2 g=vec2(a/16.,b/16.),i=floor(g),f=abs(fract(g)-.5);float d=f.x+f.y;vec3 k=vec3(.17,.05,.055);k=mix(k,vec3(.045,.07,.19),1.-smoothstep(.40,.40+px*.1,d));k=mix(k,vec3(.62,.47,.2),line(d-.41,.012));
+  k=mix(k,vec3(.52,.1,.08),1.-smoothstep(.2,.2+px*.1,d));k=mix(k,vec3(.62,.5,.26),line(d-.2,.01));k=mix(k,vec3(.66,.55,.32),1.-smoothstep(.055,.055+px*.1,d));k=mix(k,vec3(.6,.47,.22),1.-smoothstep(.03,.03+px*.1,length(f-.5)-.02));
+  c=k*1.5;t=(.82+.2*sin(a*7.)*sin(b*7.)*min(1.,where.x/7.)+.2*noise(q*.4));
+ }else if(m==14){ /* earth */
+  float h=noise(q*.35)*1.2+noise(q*.9)*.6+noise(q*2.3)*.3,h2=noise((q+vec2(-.5,-.6))*.35)*1.2+noise((q+vec2(-.5,-.6))*.9)*.6+noise((q+vec2(-.5,-.6))*2.3)*.3;t=1.+(h2-h)*-1.1+.25*(h-1.);
+  vec2 g=q/6.,i=floor(g);vec2 u=(fract(g)-.3-.4*vec2(hash(i),hash(i+9.)))*6.;float s=length(u*vec2(1.,1.35))-.5-1.1*hash(i+3.);if(hash(i+77.)>.55){float in_=1.-smoothstep(0.,px*1.4,s);t=mix(t*(1.-.35*(1.-smoothstep(0.,.7,s))),1.15-.24*(u.x+u.y*1.3),in_);tint=mix(tint,vec3(.86,1.,1.2),in_);}
+ }else if(m>14){ /* plaster: brushed, a little stained, with a crack here and there */
+  t=1.+.13*(noise(q*vec2(.07,.045))-.5)+.1*(noise(q*.4)-.5)+.07*(noise(q*vec2(1.2,3.6))-.5)+.05*(noise(q*6.)-.5);
+  float k=abs(noise(q*.06+noise(q*.5)*.22)-.5);t*=1.-.2*(1.-smoothstep(.0,.0035+px*.012,k))*smoothstep(.52,.62,noise(q*.035+7.));tint=mix(vec3(1.07,1.,.9),vec3(1.),noise(q*.05));
+ }else{ /* furniture and the rest: wood with a grain, worked stone, cloth */
+  float hi=max(c.r,max(c.g,c.b)),sat=(hi-min(c.r,min(c.g,c.b)))/(hi+.02),warm=smoothstep(.02,.12,c.r-c.g)*step(c.b,c.g+.02)*smoothstep(.2,.5,sat),green=smoothstep(.02,.12,c.g-c.r);vec2 g=vec2(p.x+2.*p.y,p.x-2.*p.y);
+  float wood=noise(vec2(g.x*.06,g.y*1.1))*.45+noise(vec2(g.x*.2,g.y*3.6))*.35+.12,stone=noise(q*.6)*.4+noise(q*2.2)*.3+noise(q*6.)*.2,cloth=.5+.12*sin(p.x*9.)*sin(p.y*9.)+.25*(noise(q*.5)-.5);
+  t=1.+smoothstep(.02,.15,hi)*mix(mix((stone-.45)*.5,(wood-.5)*.55,warm),(cloth-.5)*.7,green);off=0.;
+  /* the palette of 1991 had few colours: blankets become wool, and red wood brown */
+  float l=dot(c,vec3(.3,.59,.11));c=mix(c,vec3(l)*vec3(.92,1.06,.66)+vec3(.012,.018,.008),green*.62);c=mix(c,mix(vec3(l)*vec3(1.42,.92,.55),c,.42),warm*.8);
+  vec2 e=vec2(.7,0.)*where.x/vec2(textureSize(pic,0));vec2 v=gl_FragCoord.xy/vec2(textureSize(pic,0));
+  /* edges that face the light catch it */
+  float d=dot(texture(pic,v+e.x*vec2(.8,1.)*vec2(1.,float(textureSize(pic,0).x)/float(textureSize(pic,0).y))).rgb-texture(pic,v-e.x*vec2(.8,1.)*vec2(1.,float(textureSize(pic,0).x)/float(textureSize(pic,0).y))).rgb,vec3(.333));t*=1.-clamp(d*.5,-.16,.16);
+ }
+ /* it's darker where a wall or furniture meets the ground */
+ bool g0=ground(m);float shade=1.;if(m>0){float s=g0?-1.:1.,f=fract(w.x-.5);int x0=int(floor(w.x-.5));shade=0.;
+  for(int e=-1;e<3;e++){float o=0.;for(int k=0;k<7;k++){ivec2 i=ivec2(x0+e,at.y+int(s)*k);if(ground(stuffAt(i))!=g0){if(dot(texelFetch(plain,clamp(i,ivec2(0),ivec2(${WW-1},${WH-1})),0).rgb,vec3(1.))>.12)o=1.-clamp((abs(float(i.y)+(g0?1.:0.)-w.y))/7.,0.,1.);break;}}
+   float u=abs(float(e)-f);shade+=o*max(0.,2.-u)*.25;}
+  shade=1.-(g0?.42:.22)*shade*shade*(1.6-.6*shade);}
+ if(m>0){float k=1.-smoothstep(.1,.3,off);c*=mix(vec3(1.),t*tint,k)*shade;}else c*=t;
+ color=vec4(c,1.);}`;
+
 /* A rectangle in castle pixels */
 const RECT=`#version 300 es
 uniform vec4 rect,view;out vec2 pos;
@@ -106,13 +182,14 @@ vec3 shine(vec3 c){
  return r*fade;
 }`;
 const CASTLE=LIGHT+`
-uniform sampler2D pic,low,shape;uniform vec4 area,mask,lowmap;uniform vec3 shadows[${MAX_SHADOWS}];uniform float useMask;
+uniform sampler2D pic,low,shape;uniform vec4 area,mask,lowmap;uniform vec3 shadows[${MAX_SHADOWS}];uniform float useMask,painted;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
  float cut=1.;if(useMask>.5){cut=smoothstep(.485,.515,texture(shape,(pos-mask.xy)/mask.zw).a);if(cut<.01)discard;}
  vec3 c=texture(pic,(pos-area.xy)/area.zw).rgb;
  float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),sat=(hi-lo)/(hi+.02),lit=smoothstep(.02,.15,hi);
+ float s=0.;if(painted<.5){
  /* Surfaces: speckled stone and plaster, wood with a grain along the castle's diagonals, woven cloth and grass */
  vec2 p=pos+4000.;
  float stone=(noise(p*.9)+noise(p*2.3)*.8+noise(p*.17)*1.3)/3.1-.5;
@@ -123,8 +200,8 @@ void main(){
  /* and what can only be seen close by */
  float grit=(noise(p*5.3)-.5)*.5+(noise(p*9.7)-.5)*.35,fibre=noise(vec2(g.x*.3,g.y*4.3))-.5;
  stone+=grit*.38;wood+=fibre*.3;cloth+=(noise(vec2(p.x*7.,p.y*2.))-.5)*.3;
- float s=mix(mix(stone*.62,wood*.55,warm*smoothstep(.2,.5,sat)),cloth*.5,green);
- c*=1.+s*lit;
+ s=mix(mix(stone*.62,wood*.55,warm*smoothstep(.2,.5,sat)),cloth*.5,green);}
+ c*=1.+s*lit*(1.-painted);
  /* Broad light and dark: corners get darker, and bright areas glow a little */
  vec2 q=(pos-lowmap.xy)*lowmap.zw;
  vec3 near=textureLod(low,q,3.).rgb,far=textureLod(low,q,4.6).rgb;float n=dot(near,vec3(.333)),f=dot(far,vec3(.333));
@@ -147,6 +224,9 @@ void main(){
  float wa=(1.-t)*smoothstep(.42,.56,p.a)+.001,wb=t*smoothstep(.42,.56,q.a)+.001;
  vec3 c=(p.rgb*wa+q.rgb*wb)/(wa+wb);
  color=vec4(shine(c*1.04)*o,o);}`;
+/* Somebody who was drawn by figures.js */
+const FIGURE=LIGHT+`
+uniform sampler2D a;uniform vec4 ra;void main(){vec4 p=texture(a,vec2(0.,1.)+(pos-ra.xy)/ra.zw*vec2(1.,-1.));if(p.a<.004)discard;color=vec4(shine(p.rgb/p.a)*p.a,p.a);}`;
 const TEXT=`#version 300 es
 precision highp float;uniform sampler2D pic;uniform float k;in vec2 uv;out vec4 color;
 void main(){vec2 t=vec2(uv.x,1.-uv.y)*vec2(480.,272.),c=floor(t-.5)+.5,f=t-c;f=smoothstep(.5-.42,.5+.42,f);
@@ -167,11 +247,25 @@ function texture(min,mag){
   for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,min],[gl.TEXTURE_MAG_FILTER,mag],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   return t;
 }
-const clean=program(FULL,CLEAN),upscale=program(FULL,XBR),castle=program(RECT,CASTLE),person=program(RECT,PERSON),flowing=program(FULL,FLOW),along=program(FULL,ALONG),across=program(FULL,ACROSS),menu=program(FULL,TEXT);
+const clean=program(FULL,CLEAN),upscale=program(FULL,XBR),castle=program(RECT,CASTLE),person=program(RECT,PERSON),flowing=program(FULL,FLOW),along=program(FULL,ALONG),across=program(FULL,ACROSS),remake=program(FULL,REMAKE),figure=program(RECT,FIGURE),menu=program(FULL,TEXT);
 const raw=texture(gl.NEAREST,gl.NEAREST),world=texture(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR),big=texture(gl.LINEAR,gl.LINEAR),rough=texture(gl.LINEAR,gl.LINEAR),smooth=texture(gl.LINEAR,gl.LINEAR),flow=texture(gl.LINEAR,gl.LINEAR),menuText=texture(gl.NEAREST,gl.NEAREST),target=gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D,world);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
 gl.bindTexture(gl.TEXTURE_2D,flow);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-let bigW=0,bigH=0,fine=true;
+const EARTH=14,stuff=texture(gl.NEAREST,gl.NEAREST),plain=texture(gl.NEAREST,gl.NEAREST),figures=createFigures(gl,program,texture);
+let bigW=0,bigH=0,fine=true,redrawn=false,tones=null,tonesOf=-1;
+/* The castle with every surface in its plain colour, and what those surfaces are */
+const ids=new Uint8Array(WW*WH),flat=new Uint32Array(WW*WH);
+function sortOut(){
+  const world=new Uint32Array(buffer(),e.ce_world(),WW*WH),cells=new Uint32Array(buffer(),e.ce_world_cells(),WW*WH);
+  if(tonesOf!==palette){tonesOf=palette;tones=[0,...materials.tones.map(t=>e.ce_cell_mean(t)>>>0)]}
+  for(let i=0;i<ids.length;i++){const m=cells[i]?materials.map[cells[i]-1]:0;ids[i]=m;flat[i]=m?tones[m]:world[i]}
+  /* A tunnel is nothing but earth: there, the light and the shade of the original show the way */
+  for(let i=5*WW;i<ids.length-5*WW;i++)if(ids[i]===EARTH){let r=0,g=0,b=0,n=0;
+    for(let y=-2;y<3;y++)for(let x=-3;x<4;x++){const j=i+y*WW+x;if(ids[j]!==EARTH)continue;const c=world[j];r+=c&255;g+=c>>8&255;b+=c>>16&255;n++}
+    const lit=v=>Math.min(255,v/n*1.45+8|0);flat[i]=(0xff000000|lit(b)<<16|lit(g)<<8|lit(r))>>>0}
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stuff);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,WW,WH,0,gl.RED,gl.UNSIGNED_BYTE,ids);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+  gl.bindTexture(gl.TEXTURE_2D,plain);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(flat.buffer));return new Uint8Array(flat.buffer);
+}
 const empty=(t,w,h)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)};
 /* Is the visible part of the castle different from the last one that was drawn? */
 let last=null,lastX=-1,lastY=-1;
@@ -291,16 +385,18 @@ function draw(view,time){
   const clampTo=(v,max)=>Math.max(0,Math.min(max,v));
   const rx=clampTo(Math.floor(now.x+now.wx-rw/2),WW-rw),ry=clampTo(Math.floor(now.y-14+now.wy-rh/2),WH-rh);
   if((fresh&&changed(rx,ry))||bigW!==rw*K||bigH!==rh*K){
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,raw);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(buffer(),e.ce_world(),WW*WH*4));
+    const source=redrawn?sortOut():new Uint8Array(buffer(),e.ce_world(),WW*WH*4);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,raw);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,world,0);gl.viewport(0,0,WW,WH);gl.useProgram(clean.p);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.bindTexture(gl.TEXTURE_2D,world);gl.generateMipmap(gl.TEXTURE_2D);
-    if(bigW!==rw*K||bigH!==rh*K){bigW=rw*K;bigH=rh*K;empty(big,bigW,bigH);empty(rough,fine?bigW:1,fine?bigH:1);empty(smooth,fine?bigW:1,fine?bigH:1)}
-    pass(upscale,fine?rough:big,bigW,bigH,[['pic',world]],u=>{gl.uniform2i(u.from,rx,ry);gl.uniform1f(u.k,K)});
+    if(bigW!==rw*K||bigH!==rh*K){bigW=rw*K;bigH=rh*K;empty(big,bigW,bigH);empty(rough,fine||redrawn?bigW:1,fine||redrawn?bigH:1);empty(smooth,fine?bigW:1,fine?bigH:1)}
+    pass(upscale,fine||redrawn?rough:big,bigW,bigH,[['pic',world]],u=>{gl.uniform2i(u.from,rx,ry);gl.uniform1f(u.k,K)});
     if(fine){
       const where=u=>gl.uniform4f(u.where,K,rx,ry,0);
       pass(flowing,flow,WW,WH,[['pic',world]]);pass(along,smooth,bigW,bigH,[['pic',rough],['flow',flow]],where);
-      pass(across,big,bigW,bigH,[['pic',smooth],['flow',flow],['shape',flow]],u=>{where(u);gl.uniform1f(u.useShape,0)});
+      pass(across,redrawn?rough:big,bigW,bigH,[['pic',smooth],['flow',flow],['shape',flow]],u=>{where(u);gl.uniform1f(u.useShape,0)});
     }
+    if(redrawn)pass(remake,big,bigW,bigH,[['pic',rough],['stuff',stuff],['plain',plain]],u=>{gl.uniform4f(u.where,K,rx,ry,0);gl.uniform2f(u.zero,now.wx,now.wy)});
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
   fresh=false;
@@ -324,14 +420,17 @@ function draw(view,time){
   /* 2. The castle */
   gl.viewport(view.x,view.y,view.w,view.h);common(castle);
   bind(castle,'pic',0,big);bind(castle,'low',1,world);bind(castle,'shape',2,world);
-  gl.uniform4f(castle.u.area,rx-now.wx,ry-now.wy,rw,rh);gl.uniform4f(castle.u.lowmap,-now.wx,-now.wy,1/WW,1/WH);gl.uniform3fv(castle.u.shadows,shadows);gl.uniform1f(castle.u.useMask,0);
+  gl.uniform4f(castle.u.area,rx-now.wx,ry-now.wy,rw,rh);gl.uniform4f(castle.u.lowmap,-now.wx,-now.wy,1/WW,1/WH);gl.uniform3fv(castle.u.shadows,shadows);gl.uniform1f(castle.u.useMask,0);gl.uniform1f(castle.u.painted,redrawn?1:0);
   gl.uniform4f(castle.u.rect,Math.max(cx-vw/2,rx-now.wx),Math.max(cy-vh/2,ry-now.wy),Math.min(vw,rw),Math.min(vh,rh));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   /* 3 and 4. People, and what is in front of them */
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);common(person);gl.uniform1f(person.u.soft,Math.min(.2,.7*UP/s*.5/RANGE));
   const drawn=[],hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
   for(const i of now.items){
     if(i.who&&i.who!==127){
-      const p=i.pose||{a:i.sprite,b:i.sprite,offA:i.off,offB:i.off,m:1},a=getSprite(p.a)||getSprite(p.b),b=getSprite(p.b);if(!b)continue;
+      const p=i.pose||{a:i.sprite,b:i.sprite,offA:i.off,offB:i.off,m:1};
+      const f=redrawn&&i.who<128?figures.get(p.a,p.b,p.m,i.who,Math.max(3,Math.min(8,Math.ceil(s-.1)))):null;
+      if(f){const r=[i.px+9+f.x,i.py-3.5+f.y,f.w,f.h];gl.useProgram(figure.p);common(figure);bind(figure,'a',0,f.t);gl.uniform4fv(figure.u.ra,r);gl.uniform4fv(figure.u.rect,r);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawn.push(r);continue}
+      const a=getSprite(p.a)||getSprite(p.b),b=getSprite(p.b);if(!b)continue;
       const ra=place(a,i.px,i.py,p.offA),rb=place(b,i.px,i.py,p.offB),x=Math.min(ra[0],rb[0]),y=Math.min(ra[1],rb[1]),r=[x,y,Math.max(ra[0]+ra[2],rb[0]+rb[2])-x,Math.max(ra[1]+ra[3],rb[1]+rb[3])-y];
       gl.useProgram(person.p);bind(person,'a',0,a.t);bind(person,'b',2,b.t);gl.uniform4fv(person.u.ra,ra);gl.uniform4fv(person.u.rb,rb);gl.uniform1f(person.u.t,p.m);gl.uniform4fv(person.u.rect,r);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawn.push(r);
@@ -353,5 +452,5 @@ function icon(id,canvas,crop=0){
   const big=scale2x(scale2x(c,w,h),w*2,h*2);canvas.width=w*4;canvas.height=h*4;
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(big.buffer),w*4,h*4),0,0);return{w,h};
 }
-return{step,draw,drawMenu,icon,setFine(on){if(fine!==on){fine=on;fresh=true;bigW=0}},scene:()=>now};
+return{step,draw,drawMenu,icon,setRedrawn(on){if(redrawn!==on){redrawn=on;fresh=true;bigW=0}},setFine(on){if(fine!==on){fine=on;fresh=true;bigW=0}},scene:()=>now};
 }

@@ -130,6 +130,9 @@ float ce_scene_progress(void);      /* 0 to 1, from the previous scene to the cu
 bool ce_scene_shown(void);
 float ce_fade(void);
 const uint32_t* ce_world(void);     /* the castle without people, WORLD_WIDTH*WORLD_HEIGHT (see softgl.h) */
+const uint32_t* ce_world_cells(void); /* which tile each of those pixels comes from (see softgl.h) */
+uint32_t ce_cell_mean(int cell);    /* average colour of a tile, with the current palette */
+void ce_set_scale_mode(int mode);
 const uint32_t* ce_menu_layer(void);
 int ce_palette(void);               /* sprites have to be copied again when it changes */
 typedef struct { int32_t hours, minutes, fatigue; char message[64]; } ce_panel;     /* fatigue in % */

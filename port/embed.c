@@ -720,6 +720,8 @@ float ce_scene_progress(void)
 bool ce_scene_shown(void) { return running && scene_shown; }
 float ce_fade(void) { return fade_value; }
 const uint32_t* ce_world(void) { return softgl_world(); }
+const uint32_t* ce_world_cells(void) { return softgl_world_cells(); }
+uint32_t ce_cell_mean(int cell) { extern GLuint* cell_texid; extern uint16_t nb_cells; return softgl_mean((cell_texid != NULL && cell >= 0 && cell < nb_cells) ? cell_texid[cell] : 0); }
 const uint32_t* ce_menu_layer(void) { return softgl_menu(); }
 int ce_palette(void) { return palette_index; }
 
@@ -876,5 +878,7 @@ ce_scale ce_scale_mode(void)
     int mode = running ? opt_gl_smoothing : CE_SCALE_5XBR;
     return (mode < 0 || mode > CE_SCALE_5XBR) ? CE_SCALE_5XBR : (ce_scale)mode;
 }
+
+void ce_set_scale_mode(int mode) { if (running && mode >= 0 && mode <= CE_SCALE_5XBR) iniparser_set(config, "options:gl_smoothing", mode == 0 ? "0" : mode == 1 ? "1" : "2"); }
 
 bool ce_haptics_enabled(void) { return running && opt_haptics; }

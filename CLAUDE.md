@@ -9,7 +9,9 @@ The first version is a separate project: https://github.com/asifsatt/colditz-esc
 - `port/`: software renderer, clock, mixer. `port/colditz_embed.h` is the only interface that the page uses.
   `port/hint.c` works out hints; `port/map.c` has the floor plan and the timetable, `port/walk.c` tap to walk.
   The radar, Peek, Rewind and difficulty are in `port/embed.c`. Aids only read the game. Only Easy changes the guards, in `move_guards()`.
-- `web/renderer.js`: the HD view (WebGL2). `web/page.html`: buttons, status bar, saves. `web/files.c`: files in memory.
+- `web/renderer.js`: the HD view (WebGL2), for the graphics modes Enhanced and Remake (Settings; Classic is the engine's own picture).
+  Remake also needs `web/figures.js` (people as jointed 3D figures, one pose per original sprite) and `web/materials.json` (what every
+  pixel of the tiles is made of, made by `web/materials.py`). `web/page.html`: buttons, status bar, saves. `web/files.c`: files in memory.
 - `Colditz Escape/`: the 1991 game data. Read only.
 
 ## Commands

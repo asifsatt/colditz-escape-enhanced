@@ -25,7 +25,7 @@ typedef struct { int w, h; uint32_t* px; } s_texture;
 typedef struct { float x, y, s, t; } s_vertex;
 
 /* Pixels are R,G,B,A bytes in memory (little endian 0xAABBGGRR) */
-static uint32_t   frame[W*H], menu_layer[W*H], world[WORLD_WIDTH*WORLD_HEIGHT];
+static uint32_t   frame[W*H], menu_layer[W*H], world[WORLD_WIDTH*WORLD_HEIGHT], world_cells[WORLD_WIDTH*WORLD_HEIGHT];
 static int        targets = SOFTGL_FRAME;
 static s_texture* tex = NULL;
 static unsigned   nb_tex = 1, max_tex = 0, bound = 0;
@@ -39,13 +39,29 @@ static GLenum     prim;
 const uint32_t* softgl_frame(void) { return frame; }
 const uint32_t* softgl_world(void) { return world; }
 const uint32_t* softgl_menu(void) { return menu_layer; }
+const uint32_t* softgl_world_cells(void) { return world_cells; }
+uint32_t softgl_mean(unsigned texture)
+{
+    unsigned r = 0, g = 0, b = 0;
+    int i, n = (texture < nb_tex && tex[texture].px != NULL) ? tex[texture].w*tex[texture].h : 0;
+    for (i = 0; i < n; i++)
+    {
+        r += tex[texture].px[i] & 0xFF;
+        g += (tex[texture].px[i] >> 8) & 0xFF;
+        b += (tex[texture].px[i] >> 16) & 0xFF;
+    }
+    return (n == 0) ? 0xFF000000u : 0xFF000000u | ((b/n) << 16) | ((g/n) << 8) | (r/n);
+}
 void softgl_targets(int t) { targets = t; }
 void softgl_clear(int t)
 {
     int i;
     if (t & SOFTGL_WORLD)
         for (i = 0; i < WORLD_WIDTH*WORLD_HEIGHT; i++)
+        {
             world[i] = 0xFF000000u;
+            world_cells[i] = 0;
+        }
     if (t & SOFTGL_MENU)
         memset(menu_layer, 0, sizeof(menu_layer));
 }
@@ -101,13 +117,21 @@ static inline int first_pixel(float v, int limit)
 static void blit_world(const s_vertex* a, const s_vertex* c)
 {
     const s_texture* t = (bound < nb_tex) ? &tex[bound] : NULL;
+    extern GLuint* cell_texid;
+    extern uint16_t nb_cells;
+    /* the tiles have consecutive numbers */
+    unsigned cell = (cell_texid != NULL && bound >= cell_texid[0] && bound < cell_texid[0] + nb_cells) ? 1 + 512*(bound - cell_texid[0]) : 0;
     int x, y, ox = (int)a->x + WORLD_X, oy = (int)a->y + WORLD_Y;
     (void)c;
     if (t == NULL || t->px == NULL)
         return;
     for (y = (oy < 0) ? -oy : 0; y < t->h && oy + y < WORLD_HEIGHT; y++)
         for (x = (ox < 0) ? -ox : 0; x < t->w && ox + x < WORLD_WIDTH; x++)
+        {
             put(&world[(oy + y)*WORLD_WIDTH + ox + x], t->px[y*t->w + x]);
+            if (cell != 0 || (t->px[y*t->w + x] >> 24) != 0)
+                world_cells[(oy + y)*WORLD_WIDTH + ox + x] = cell ? cell + y*t->w + x : 0;
+        }
 }
 
 /* Menu characters keep their opacity */

@@ -96,6 +96,10 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
   <menu><button class="p" id="no">Cancel</button><button class="p main" id="yes">New game</button></menu></dialog>
 
 <dialog id="settings"><h2>Settings</h2>
+  <fieldset><legend>Graphics</legend>
+    <label><input type="radio" name="graphics" value="classic"><span>Classic<small>The pixels of 1991.</small></span></label>
+    <label><input type="radio" name="graphics" value="enhanced"><span>Enhanced<small>The original drawings with smooth outlines, light and shadows.</small></span></label>
+    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, walls and floors, drawn for today's screens.</small></span></label></fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="controls" value="both"><span>Stick and tap<small>Drag on the left side to move freely, or tap a place or a door to walk there.</small></span></label>
     <label><input type="radio" name="controls" value="stick"><span>Stick only</span></label>
@@ -113,7 +117,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 <dialog id="help"><h2>How to play</h2>
   <h3>Your goal</h3><p>Get your four prisoners out of the castle. Whoever leaves the grounds needs German papers, or he is taken back to solitary.</p>
   <h3>Moving</h3><p>Drag anywhere on the left side of the screen, or tap a place or a door to walk there. At a locked door, your prisoner waits a few seconds, so that you can tap Use. Settings has the choice between stick, tap, or both. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
-  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, set Gfx smoothing to Pixels in the options menu.</p>
+  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, walls and floors.</p>
   <h3>Switching prisoners</h3><p>Tap a face. The 2×2 button pauses the game and shows everybody: tap a view to take over from there. A red ring means that a guard is after that prisoner.</p>
   <h3>Items</h3><p>Stand on an item and tap Take. Tap the item button to go through what you carry, and Use to use it.</p>
   <h3>Doors</h3><p>Walk into a locked door with the right item selected, and tap Use. Low security doors take a lock-pick, grade one doors key one, and grade two doors key two. Each is used up.</p>
@@ -134,6 +138,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 
 <script id="engine" type="text/plain">/*ENGINE*/</script>
 <script id="data" type="application/json">/*DATA*/</script>
+<script id="materials" type="application/json">/*MATERIALS*/</script>
 <script>
 /*RENDERER*/
 </script>
@@ -202,6 +207,11 @@ const PAINT=HEAD+`void main(){vec2 t=uv*S;vec3 m=texture(pic,uv).rgb*.4+.15*(tex
  vec3 sum=vec3(0.);float n=0.;ivec2 at=ivec2(floor(t));for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 q=clamp(at+ivec2(x,y),ivec2(0),ivec2(479,271));vec3 c=texelFetch(pic,q,0).rgb,e=c-m;vec2 v=vec2(q)+.5-t;
  float w=exp(-dot(v,v)*1.5-dot(e,e)*9.);sum+=c*w;n+=w;}color=vec4(sum/n,1.);}`;
 let gl,programs,plain,hd,vao,frameTexture;
+/* What the castle's tiles are made of: see materials.py */
+function unpackMaterials(){
+  const m=JSON.parse($('materials').textContent),runs=bytes(m.data),map=new Uint8Array(m.tiles*512);
+  for(let i=0,o=0;i<runs.length;i+=2){map.fill(runs[i],o,o+runs[i+1]);o+=runs[i+1]}return{map,tones:m.tones};
+}
 function setUpDisplay(){
   gl=screen.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
   if(gl){
@@ -212,7 +222,7 @@ function setUpDisplay(){
     gl.bindVertexArray(gl.createVertexArray());frameTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,frameTexture);
     for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
     for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
-    try{hd=createRenderer(gl,e,()=>mem.buffer)}catch(x){console.warn('No HD view',x);hd=null}
+    try{hd=createRenderer(gl,e,()=>mem.buffer,unpackMaterials())}catch(x){console.warn('No HD view',x);hd=null}
   }else plain=screen.getContext('2d');
 }
 /* What part of the engine's picture goes where on the screen. Each part is [from x,y,w,h, to x,y,w,h], in game pixels and
@@ -372,16 +382,23 @@ function goBack(){guard(()=>{if(e.ce_rewind()){box.hidden=true;$('undo').hidden=
 buttons.rewind.el.addEventListener('click',rewind);$('undo').onclick=goBack;
 
 /* Settings */
-let settings={controls:'both',level:1};
+let settings={controls:'both',level:1};const GRAPHICS=['classic','enhanced','remake'];
 try{settings=Object.assign(settings,JSON.parse(localStorage.getItem(STORE+'settings')))}catch(_){}
 if(!['both','stick','tap'].includes(settings.controls))settings.controls='both';if(![0,1,2].includes(settings.level))settings.level=1;
 const expert=()=>settings.level===2;
+/* Gfx smoothing in the options menu can also turn the original look on and off */
+function useGraphics(){
+  if(!GRAPHICS.includes(settings.graphics))settings.graphics=e.ce_scale_mode()===HD?'remake':'classic';
+  const classic=settings.graphics==='classic';if(!classic)settings.hd=settings.graphics;if(classic===(e.ce_scale_mode()===HD))e.ce_set_scale_mode(classic?0:HD);
+  hd?.setRedrawn(settings.graphics==='remake');shown=null;
+}
+function checkGraphics(){const on=e.ce_scale_mode()===HD;if(on===(settings.graphics==='classic')){settings.graphics=on?(settings.hd==='enhanced'?'enhanced':'remake'):'classic';useGraphics();saveSettings()}}
+function saveSettings(){try{localStorage.setItem(STORE+'settings',JSON.stringify(settings))}catch(_){}}
 function useSettings(){
   for(const i of $('settings').querySelectorAll('input'))i.checked=String(settings[i.name])===i.value;
   if(alive)e.ce_set_difficulty(settings.level);for(const id of['peek','hint','rewind'])buttons[id].el.hidden=expert();
 }
-$('settings').addEventListener('change',x=>{settings[x.target.name]=x.target.name==='level'?+x.target.value:x.target.value;useSettings();
-  try{localStorage.setItem(STORE+'settings',JSON.stringify(settings))}catch(_){}});
+$('settings').addEventListener('change',x=>{settings[x.target.name]=x.target.name==='level'?+x.target.value:x.target.value;useSettings();if(x.target.name==='graphics'&&alive){useGraphics();draw()}saveSettings()});
 $('options').onclick=$('settle').onclick=()=>{useSettings();$('settings').showModal()};$('set').onclick=()=>$('settings').close();
 
 /* The rooms that somebody has been in, for the map */
@@ -484,7 +501,7 @@ function lookAround(now){
   if(radar.hidden===(on&&!expert()))radar.hidden=!on||expert();
   if(now-checked>60||!on){checked=now;
     const v=on&&!expert()?new Int32Array(mem.buffer,e.ce_get_radar(),3+3*64):[0],level=v[0];if(on&&!expert())drawRadar(v,now);showDue(on);if(on)noteRooms();
-    const bad=status[0]!==TITLE&&!expert()&&e.ce_bad_news()&&e.ce_can_rewind();$('undo').hidden=!bad;if(bad)$('undo').textContent='Rewind '+bad+' seconds';$('settle').hidden=status[0]!==MENU;
+    const bad=status[0]!==TITLE&&!expert()&&e.ce_bad_news()&&e.ce_can_rewind();$('undo').hidden=!bad;if(bad)$('undo').textContent='Rewind '+bad+' seconds';$('settle').hidden=status[0]!==MENU;checkGraphics();
     if(level!==danger){
       if(level>danger&&level>2&&e.ce_haptics_enabled())try{navigator.vibrate?.(level>3?[80,60,80]:60)}catch(_){}
       danger=level;$('warn').hidden=!level;$('warn').textContent=DANGER[level];$('warn').className=level>2?'hot':'';$('edge').className=level>3?'hot':level>2?'near':''}
@@ -654,7 +671,7 @@ addEventListener('resize',layout);addEventListener('orientationchange',()=>setTi
     const files=JSON.parse($('data').textContent);for(const n in files)addFile(n,bytes(files[n]),0,0);
     $('engine').remove();$('data').remove();loadUserFiles();
     if(!e.web_init(Math.random()*0x7fffffff|0))return stop();
-    alive=true;games=e.ce_games_started();setUpDisplay();useSettings();layout();$('message').hidden=true;requestAnimationFrame(frame);
+    alive=true;games=e.ce_games_started();setUpDisplay();useSettings();useGraphics();layout();$('message').hidden=true;requestAnimationFrame(frame);
   }catch(x){console.error(x);stop()}
 })();
 if('serviceWorker' in navigator&&location.hostname.endsWith('.github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
