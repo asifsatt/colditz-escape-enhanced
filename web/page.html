@@ -99,7 +99,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
   <fieldset><legend>Graphics</legend>
     <label><input type="radio" name="graphics" value="classic"><span>Classic<small>The pixels of 1991.</small></span></label>
     <label><input type="radio" name="graphics" value="enhanced"><span>Enhanced<small>The original drawings with smooth outlines, light and shadows.</small></span></label>
-    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, walls and floors, drawn for today's screens.</small></span></label></fieldset>
+    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, rooms, furniture and portraits, drawn for today's screens.</small></span></label></fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="controls" value="both"><span>Stick and tap<small>Drag on the left side to move freely, or tap a place or a door to walk there.</small></span></label>
     <label><input type="radio" name="controls" value="stick"><span>Stick only</span></label>
@@ -117,7 +117,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 <dialog id="help"><h2>How to play</h2>
   <h3>Your goal</h3><p>Get your four prisoners out of the castle. Whoever leaves the grounds needs German papers, or he is taken back to solitary.</p>
   <h3>Moving</h3><p>Drag anywhere on the left side of the screen, or tap a place or a door to walk there. At a locked door, your prisoner waits a few seconds, so that you can tap Use. Settings has the choice between stick, tap, or both. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
-  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, walls and floors.</p>
+  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, rooms, furniture and portraits.</p>
   <h3>Switching prisoners</h3><p>Tap a face. The 2×2 button pauses the game and shows everybody: tap a view to take over from there. A red ring means that a guard is after that prisoner.</p>
   <h3>Items</h3><p>Stand on an item and tap Take. Tap the item button to go through what you carry, and Use to use it.</p>
   <h3>Doors</h3><p>Walk into a locked door with the right item selected, and tap Use. Low security doors take a lock-pick, grade one doors key one, and grade two doors key two. Each is used up.</p>
@@ -139,6 +139,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 <script id="engine" type="text/plain">/*ENGINE*/</script>
 <script id="data" type="application/json">/*DATA*/</script>
 <script id="materials" type="application/json">/*MATERIALS*/</script>
+<script id="art" type="application/json">/*ART*/</script>
 <script>
 /*RENDERER*/
 </script>
@@ -212,6 +213,13 @@ function unpackMaterials(){
   const m=JSON.parse($('materials').textContent),runs=bytes(m.data),map=new Uint8Array(m.tiles*512);
   for(let i=0,o=0;i<runs.length;i+=2){map.fill(runs[i],o,o+runs[i+1]);o+=runs[i+1]}return{map,tones:m.tones};
 }
+/* The furniture and the portraits of the Remake graphics: see web/art */
+function unpackArt(){
+  const a=JSON.parse($('art').textContent),runs=bytes(a.data),all=new Uint8Array(a.behind.length*512);$('art').remove();
+  for(let i=0,o=0;i<runs.length;i+=2){all.fill(runs[i],o,o+runs[i+1]);o+=runs[i+1]}
+  a.map={};a.behind.forEach((t,i)=>a.map[t]=all.subarray(i*512,i*512+512));a.ready=newFaces;return a;
+}
+const newFaces=()=>{for(let i=1;i<5;i++)buttons['p'+i].sprite=-1;showStatus.off=null};
 function setUpDisplay(){
   gl=screen.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
   if(gl){
@@ -222,7 +230,7 @@ function setUpDisplay(){
     gl.bindVertexArray(gl.createVertexArray());frameTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,frameTexture);
     for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
     for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
-    try{hd=createRenderer(gl,e,()=>mem.buffer,unpackMaterials())}catch(x){console.warn('No HD view',x);hd=null}
+    try{hd=createRenderer(gl,e,()=>mem.buffer,unpackMaterials(),unpackArt())}catch(x){console.warn('No HD view',x);hd=null}
   }else plain=screen.getContext('2d');
 }
 /* What part of the engine's picture goes where on the screen. Each part is [from x,y,w,h, to x,y,w,h], in game pixels and
@@ -390,7 +398,7 @@ const expert=()=>settings.level===2;
 function useGraphics(){
   if(!GRAPHICS.includes(settings.graphics))settings.graphics=e.ce_scale_mode()===HD?'remake':'classic';
   const classic=settings.graphics==='classic';if(!classic)settings.hd=settings.graphics;if(classic===(e.ce_scale_mode()===HD))e.ce_set_scale_mode(classic?0:HD);
-  hd?.setRedrawn(settings.graphics==='remake');shown=null;
+  hd?.setRedrawn(settings.graphics==='remake');newFaces();shown=null;
 }
 function checkGraphics(){const on=e.ce_scale_mode()===HD;if(on===(settings.graphics==='classic')){settings.graphics=on?(settings.hd==='enhanced'?'enhanced':'remake'):'classic';useGraphics();saveSettings()}}
 function saveSettings(){try{localStorage.setItem(STORE+'settings',JSON.stringify(settings))}catch(_){}}

@@ -721,6 +721,8 @@ bool ce_scene_shown(void) { return running && scene_shown; }
 float ce_fade(void) { return fade_value; }
 const uint32_t* ce_world(void) { return softgl_world(); }
 const uint32_t* ce_world_cells(void) { return softgl_world_cells(); }
+const uint32_t* ce_tiles_cells(void) { return softgl_tiles_cells(); }
+const uint32_t* ce_cell_pixels(int cell) { extern GLuint* cell_texid; extern uint16_t nb_cells; return (cell_texid != NULL && cell >= 0 && cell < nb_cells) ? softgl_pixels(cell_texid[cell]) : NULL; }
 uint32_t ce_cell_mean(int cell) { extern GLuint* cell_texid; extern uint16_t nb_cells; return softgl_mean((cell_texid != NULL && cell >= 0 && cell < nb_cells) ? cell_texid[cell] : 0); }
 const uint32_t* ce_menu_layer(void) { return softgl_menu(); }
 int ce_palette(void) { return palette_index; }

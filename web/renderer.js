@@ -8,7 +8,7 @@
    2. it is put on the screen at a sub-pixel position, with surface texture, light and shadows
    3. people are drawn from back to front, as distance fields that can be blended from one pose to the next
    4. the parts of the castle that stand in front of somebody are drawn again on top */
-function createRenderer(gl,e,buffer,materials){
+function createRenderer(gl,e,buffer,materials,art){
 const WW=640,WH=360,PAD=8,UP=4,FINE=6,RANGE=20,MAX_SPRITES=110,MAX_SHADOWS=16,MAX_LIGHTS=4,POSE_MS=125,TURN_MS=70;
 
 /* ---- Shaders ---- */
@@ -224,6 +224,10 @@ void main(){
  float wa=(1.-t)*smoothstep(.42,.56,p.a)+.001,wb=t*smoothstep(.42,.56,q.a)+.001;
  vec3 c=(p.rgb*wa+q.rgb*wb)/(wa+wb);
  color=vec4(shine(c*1.04)*o,o);}`;
+/* Furniture and doors: pictures that were made from 3D models (web/art), put on the castle. solid: leave out the soft shadows. */
+const ART=`#version 300 es
+precision highp float;uniform sampler2D pic;uniform vec4 map;uniform float solid,shape;in vec2 pos;out vec4 color;
+void main(){vec4 c=texture(pic,pos*map.xy+map.zw);if(shape>.5){float a=smoothstep(.485,.515,c.a);color=vec4(c.rgb*a,a);}else color=c*mix(1.,smoothstep(.45,.55,c.a),solid);}`;
 /* Somebody who was drawn by figures.js */
 const FIGURE=LIGHT+`
 uniform sampler2D a;uniform vec4 ra;void main(){vec4 p=texture(a,vec2(0.,1.)+(pos-ra.xy)/ra.zw*vec2(1.,-1.));if(p.a<.004)discard;color=vec4(shine(p.rgb/p.a)*p.a,p.a);}`;
@@ -247,18 +251,57 @@ function texture(min,mag){
   for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,min],[gl.TEXTURE_MAG_FILTER,mag],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   return t;
 }
-const clean=program(FULL,CLEAN),upscale=program(FULL,XBR),castle=program(RECT,CASTLE),person=program(RECT,PERSON),flowing=program(FULL,FLOW),along=program(FULL,ALONG),across=program(FULL,ACROSS),remake=program(FULL,REMAKE),figure=program(RECT,FIGURE),menu=program(FULL,TEXT);
+const clean=program(FULL,CLEAN),upscale=program(FULL,XBR),castle=program(RECT,CASTLE),person=program(RECT,PERSON),flowing=program(FULL,FLOW),along=program(FULL,ALONG),across=program(FULL,ACROSS),remake=program(FULL,REMAKE),figure=program(RECT,FIGURE),furniture=program(RECT,ART),menu=program(FULL,TEXT);
 const raw=texture(gl.NEAREST,gl.NEAREST),world=texture(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR),big=texture(gl.LINEAR,gl.LINEAR),rough=texture(gl.LINEAR,gl.LINEAR),smooth=texture(gl.LINEAR,gl.LINEAR),flow=texture(gl.LINEAR,gl.LINEAR),menuText=texture(gl.NEAREST,gl.NEAREST),target=gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D,world);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
 gl.bindTexture(gl.TEXTURE_2D,flow);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
 const EARTH=14,stuff=texture(gl.NEAREST,gl.NEAREST),plain=texture(gl.NEAREST,gl.NEAREST),figures=createFigures(gl,program,texture);
 let bigW=0,bigH=0,fine=true,redrawn=false,tones=null,tonesOf=-1;
+/* The mended patch in a floor: its picture also has some of the old floor around it */
+const HATCH=133;
+/* The art that takes the place of the furniture, once its picture is ready. quads: where it is in what was drawn last */
+let atlas=null,artImage=null,quads=[];
+function loadArt(){
+  if(atlas||!art||loadArt.busy)return;loadArt.busy=true;
+  const image=new Image;image.onload=()=>{
+    atlas=texture(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D);artImage=image;fresh=true;bigW=0;art.ready?.()};
+  image.onerror=()=>console.warn('No furniture');image.src='data:image/webp;base64,'+art.picture;art.picture='';
+}
+/* What has to be drawn: model, its corner in the castle, the part of it that shows */
+function furnish(cells){
+  quads=[];const seen=new Set,twins=[];
+  for(let y=0,i=0;y<WH;y++)for(let x=0;x<WW;x++,i++){const v=cells[i]-1;if(v<0||(v&31&&x)||(v>>5&15&&y))continue;
+    const parts=art.tiles[v>>9];if(!parts)continue;const x0=x-(v&31),y0=y-(v>>5&15),key=x0+','+y0;if(seen.has(key))continue;seen.add(key);
+    for(const[m,sx,sy]of parts){const[a,b,w,h]=art.boxes[m],l=Math.max(0,a-sx),u=Math.max(0,b-sy),r=Math.min(32,a+w-sx),d=Math.min(16,b+h-sy);
+      if(l<r&&u<d)quads.push({x:x0+l,y:y0+u,w:r-l,h:d-u,sx:sx+l,sy:sy+u,t:atlas});twins.push([m,x0-sx,y0-sy])}}
+  for(const i of now.items){if(i.who)continue;const s=art.sprites[i.sprite],p=pixels(i.sprite);if(!p)continue;const x=i.x+i.off+now.wx,y=Math.floor(i.y-p.h+now.wy);
+    if(s){const[m,sx,sy,x0,y0,x1,y1]=s,twin=twins.some(t=>t[0]===m&&Math.abs(t[1]-x+sx)<2.5&&Math.abs(t[2]-y+sy)<2.5);quads.push({x:x+x0,y:y+y0,w:x1-x0,h:y1-y0,sx:sx+x0,sy:sy+y0,t:atlas,solid:twin})}
+    else if(i.sprite!==HATCH){const q={x,y,w:p.w,h:p.h,sprite:i.sprite};if(quads.some(a=>a.x<x+p.w&&x<a.x+a.w&&a.y<y+p.h&&y<a.y+a.h))quads.push(q)}}
+}
+function drawFurniture(K,rx,ry){
+  const list=quads.filter(q=>q.x<rx+bigW/K&&q.x+q.w>rx&&q.y<ry+bigH/K&&q.y+q.h>ry);for(const q of list)if(q.sprite){const o=getSprite(q.sprite);q.t=o&&o.t}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,big,0);gl.viewport(0,0,bigW,bigH);gl.useProgram(furniture.p);
+  const u=furniture.u;gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(u.pic,0);gl.uniform4f(u.view,rx+bigW/K/2,ry+bigH/K/2,2*K/bigW,-2*K/bigH);
+  const aw=artImage.width/art.unit,ah=artImage.height/art.unit;gl.activeTexture(gl.TEXTURE0);
+  for(const q of list){if(!q.t)continue;gl.bindTexture(gl.TEXTURE_2D,q.t);gl.uniform4f(u.rect,q.x,q.y,q.w,q.h);gl.uniform1f(u.solid,q.solid?1:0);gl.uniform1f(u.shape,q.sprite?1:0);
+    if(q.sprite){const w=q.w+2*PAD,h=q.h+2*PAD;gl.uniform4f(u.map,1/w,1/h,(PAD-q.x)/w,(PAD-q.y)/h)}else gl.uniform4f(u.map,1/aw,1/ah,(q.sx-q.x)/aw,(q.sy-q.y)/ah);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  gl.disable(gl.BLEND);
+}
 /* The castle with every surface in its plain colour, and what those surfaces are */
 const ids=new Uint8Array(WW*WH),flat=new Uint32Array(WW*WH);
 function sortOut(){
   const world=new Uint32Array(buffer(),e.ce_world(),WW*WH),cells=new Uint32Array(buffer(),e.ce_world_cells(),WW*WH);
   if(tonesOf!==palette){tonesOf=palette;tones=[0,...materials.tones.map(t=>e.ce_cell_mean(t)>>>0)]}
-  for(let i=0;i<ids.length;i++){const m=cells[i]?materials.map[cells[i]-1]:0;ids[i]=m;flat[i]=m?tones[m]:world[i]}
+  if(atlas){ /* the castle without its furniture, and then the things that have no new picture */
+    const tiles=new Uint32Array(buffer(),e.ce_tiles_cells(),WW*WH),own=[];
+    for(let i=0;i<ids.length;i++){const v=tiles[i]-1;if(v<0){ids[i]=0;flat[i]=0xff000000;continue}
+      const t=v>>9,m=art.map[t]?art.map[t][v&511]:materials.map[v];ids[i]=m;if(m)flat[i]=tones[m];else{const p=own[t]||(own[t]=new Uint32Array(buffer(),e.ce_cell_pixels(t),512));flat[i]=(p[v&511]|0xff000000)>>>0}}
+    for(const i of now.items){if(i.who||art.sprites[i.sprite])continue;const p=pixels(i.sprite);if(!p)continue;const x0=i.x+i.off+now.wx,y0=Math.floor(i.y-p.h+now.wy);
+      for(let y=Math.max(0,-y0);y<p.h&&y0+y<WH;y++)for(let x=Math.max(0,-x0);x<p.w&&x0+x<WW;x++){const c=p.s[y*p.w+x];if(c&&(i.sprite!==HATCH||(c&255)>144)){ids[(y0+y)*WW+x0+x]=0;flat[(y0+y)*WW+x0+x]=c}}}
+    furnish(tiles);
+  }else for(let i=0;i<ids.length;i++){const m=cells[i]?materials.map[cells[i]-1]:0;ids[i]=m;flat[i]=m?tones[m]:world[i]}
   /* A tunnel is nothing but earth: there, the light and the shade of the original show the way */
   for(let i=5*WW;i<ids.length-5*WW;i++)if(ids[i]===EARTH){let r=0,g=0,b=0,n=0;
     for(let y=-2;y<3;y++)for(let x=-3;x<4;x++){const j=i+y*WW+x;if(ids[j]!==EARTH)continue;const c=world[j];r+=c&255;g+=c>>8&255;b+=c>>16&255;n++}
@@ -397,6 +440,7 @@ function draw(view,time){
       pass(across,redrawn?rough:big,bigW,bigH,[['pic',smooth],['flow',flow],['shape',flow]],u=>{where(u);gl.uniform1f(u.useShape,0)});
     }
     if(redrawn)pass(remake,big,bigW,bigH,[['pic',rough],['stuff',stuff],['plain',plain]],u=>{gl.uniform4f(u.where,K,rx,ry,0);gl.uniform2f(u.zero,now.wx,now.wy)});
+    if(redrawn&&atlas)drawFurniture(K,rx,ry);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
   fresh=false;
@@ -435,8 +479,11 @@ function draw(view,time){
       gl.useProgram(person.p);bind(person,'a',0,a.t);bind(person,'b',2,b.t);gl.uniform4fv(person.u.ra,ra);gl.uniform4fv(person.u.rb,rb);gl.uniform1f(person.u.t,p.m);gl.uniform4fv(person.u.rect,r);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawn.push(r);
     }else if(drawn.length){
-      const o=getSprite(i.sprite);if(!o)continue;const r=place(o,i.x,i.y,i.off);if(!drawn.some(d=>hit(d,r)))continue;
-      gl.useProgram(castle.p);bind(castle,'pic',0,big);bind(castle,'low',1,world);bind(castle,'shape',2,o.t);gl.uniform1f(castle.u.useMask,1);gl.uniform3fv(castle.u.shadows,NO_SHADOWS);gl.uniform4fv(castle.u.mask,r);gl.uniform4fv(castle.u.rect,r);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      const s=redrawn&&atlas&&art.sprites[i.sprite],p=s&&pixels(i.sprite);let o,r,mask;
+      if(p){const x=i.x+i.off,y=Math.floor(i.y-p.h);o={t:atlas};r=[x+s[3],y+s[4],s[5]-s[3],s[6]-s[4]];mask=[x-s[1],y-s[2],artImage.width/art.unit,artImage.height/art.unit]}
+      else{o=getSprite(i.sprite);if(!o)continue;r=mask=place(o,i.x,i.y,i.off)}
+      if(!drawn.some(d=>hit(d,r)))continue;
+      gl.useProgram(castle.p);bind(castle,'pic',0,big);bind(castle,'low',1,world);bind(castle,'shape',2,o.t);gl.uniform1f(castle.u.useMask,1);gl.uniform3fv(castle.u.shadows,NO_SHADOWS);gl.uniform4fv(castle.u.mask,mask);gl.uniform4fv(castle.u.rect,r);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
   }
   gl.activeTexture(gl.TEXTURE0);
@@ -447,10 +494,11 @@ function drawMenu(x,y,w,h){
 }
 /* A sprite on a canvas, for buttons */
 function icon(id,canvas,crop=0){
+  if(redrawn&&artImage&&id>212&&id<217){const s=32*art.unit,c=canvas.getContext('2d'),p=pixels(id);canvas.width=canvas.height=192;c.drawImage(artImage,(id-213+.13)*s,(art.faces*art.unit+.05*s),s*.74,s*.74,0,0,192,192);return{w:p.w-2*crop,h:p.h-2*crop}}
   const p=pixels(id);if(!p)return null;const w=p.w-2*crop,h=p.h-2*crop,c=new Uint32Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)c[y*w+x]=p.s[(y+crop)*p.w+x+crop];
   const big=scale2x(scale2x(c,w,h),w*2,h*2);canvas.width=w*4;canvas.height=h*4;
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(big.buffer),w*4,h*4),0,0);return{w,h};
 }
-return{step,draw,drawMenu,icon,setRedrawn(on){if(redrawn!==on){redrawn=on;fresh=true;bigW=0}},setFine(on){if(fine!==on){fine=on;fresh=true;bigW=0}},scene:()=>now};
+return{step,draw,drawMenu,icon,setRedrawn(on){if(on)loadArt();if(redrawn!==on){redrawn=on;fresh=true;bigW=0}},setFine(on){if(fine!==on){fine=on;fresh=true;bigW=0}},scene:()=>now};
 }

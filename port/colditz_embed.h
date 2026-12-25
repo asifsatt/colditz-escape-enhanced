@@ -131,6 +131,8 @@ bool ce_scene_shown(void);
 float ce_fade(void);
 const uint32_t* ce_world(void);     /* the castle without people, WORLD_WIDTH*WORLD_HEIGHT (see softgl.h) */
 const uint32_t* ce_world_cells(void); /* which tile each of those pixels comes from (see softgl.h) */
+const uint32_t* ce_tiles_cells(void); /* the same, without the furniture and doors that are drawn on top */
+const uint32_t* ce_cell_pixels(int cell); /* the 32x16 pixels of a tile, with the current palette */
 uint32_t ce_cell_mean(int cell);    /* average colour of a tile, with the current palette */
 void ce_set_scale_mode(int mode);
 const uint32_t* ce_menu_layer(void);

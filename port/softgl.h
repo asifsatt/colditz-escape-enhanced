@@ -30,6 +30,8 @@
 const uint32_t* softgl_frame(void);
 const uint32_t* softgl_world(void);
 const uint32_t* softgl_world_cells(void); /* what each pixel of the world comes from: 1 + 512*tile + pixel, or 0 when it's not a tile */
+const uint32_t* softgl_tiles_cells(void);         /* the same, without the furniture and doors that are drawn on top */
+const uint32_t* softgl_pixels(unsigned texture);   /* a texture's own pixels, or NULL */
 uint32_t softgl_mean(unsigned texture);  /* average colour */
 const uint32_t* softgl_menu(void);
 void softgl_targets(int targets);       /* what the next drawing calls go to */

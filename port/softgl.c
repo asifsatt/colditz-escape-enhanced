@@ -25,7 +25,7 @@ typedef struct { int w, h; uint32_t* px; } s_texture;
 typedef struct { float x, y, s, t; } s_vertex;
 
 /* Pixels are R,G,B,A bytes in memory (little endian 0xAABBGGRR) */
-static uint32_t   frame[W*H], menu_layer[W*H], world[WORLD_WIDTH*WORLD_HEIGHT], world_cells[WORLD_WIDTH*WORLD_HEIGHT];
+static uint32_t   frame[W*H], menu_layer[W*H], world[WORLD_WIDTH*WORLD_HEIGHT], world_cells[WORLD_WIDTH*WORLD_HEIGHT], tiles_cells[WORLD_WIDTH*WORLD_HEIGHT];
 static int        targets = SOFTGL_FRAME;
 static s_texture* tex = NULL;
 static unsigned   nb_tex = 1, max_tex = 0, bound = 0;
@@ -40,6 +40,7 @@ const uint32_t* softgl_frame(void) { return frame; }
 const uint32_t* softgl_world(void) { return world; }
 const uint32_t* softgl_menu(void) { return menu_layer; }
 const uint32_t* softgl_world_cells(void) { return world_cells; }
+const uint32_t* softgl_tiles_cells(void) { return tiles_cells; }
 uint32_t softgl_mean(unsigned texture)
 {
     unsigned r = 0, g = 0, b = 0;
@@ -52,6 +53,7 @@ uint32_t softgl_mean(unsigned texture)
     }
     return (n == 0) ? 0xFF000000u : 0xFF000000u | ((b/n) << 16) | ((g/n) << 8) | (r/n);
 }
+const uint32_t* softgl_pixels(unsigned texture) { return (texture < nb_tex) ? (const uint32_t*)tex[texture].px : NULL; }
 void softgl_targets(int t) { targets = t; }
 void softgl_clear(int t)
 {
@@ -60,7 +62,7 @@ void softgl_clear(int t)
         for (i = 0; i < WORLD_WIDTH*WORLD_HEIGHT; i++)
         {
             world[i] = 0xFF000000u;
-            world_cells[i] = 0;
+            world_cells[i] = tiles_cells[i] = 0;
         }
     if (t & SOFTGL_MENU)
         memset(menu_layer, 0, sizeof(menu_layer));
@@ -131,6 +133,8 @@ static void blit_world(const s_vertex* a, const s_vertex* c)
             put(&world[(oy + y)*WORLD_WIDTH + ox + x], t->px[y*t->w + x]);
             if (cell != 0 || (t->px[y*t->w + x] >> 24) != 0)
                 world_cells[(oy + y)*WORLD_WIDTH + ox + x] = cell ? cell + y*t->w + x : 0;
+            if (cell != 0)
+                tiles_cells[(oy + y)*WORLD_WIDTH + ox + x] = cell + y*t->w + x;
         }
 }
 
