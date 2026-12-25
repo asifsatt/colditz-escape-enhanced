@@ -2,10 +2,7 @@
 /* Draws the models of models.js and items.js, and the portraits, with Chromium. Needs Playwright.
    Usage: make.js <folder> [name...]: writes <folder>/<name>.png, 8 pixels per castle pixel. Then run pack.py */
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),{LIB,MODELS}=require('./models.js'),{PORTRAIT,FACES}=require('./faces.js');
-const NOISE=`
-float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}
-float fbm(vec3 p){return noise(p)*.5+noise(p*2.1)*.27+noise(p*4.3)*.15+noise(p*8.7)*.08;}`;
+const NOISE=require('./noise.js');
 const SCENE=(map,soft)=>`#version 300 es
 precision highp float;uniform vec4 frame;out vec4 color;${NOISE}${LIB}
 void scene(vec3 p){D=1e3;Mt=0.;${map}}
@@ -59,6 +56,10 @@ vec3 paint(float m,vec3 p,vec3 N,out float gloss){
   else{float m=fbm(vec3(u*.42,8.));if(abs(m-.42)<.018)c=vec3(.25,.4,.62);if(abs(m-.56)<.012)c=vec3(.55,.35,.2);if(length(u-vec2(1.4,1.6))<.55)c=vec3(.75,.15,.1);if(max(abs(u.x)-3.7,abs(u.y)-5.)>0.)c*=.93;}}
  else if(k==41.){c=vec3(.24,.29,.31)*(.88+.22*noise(p*2.));gloss=.4;}
  else if(k==42.){c=vec3(.64,.62,.57)*(.74+.4*fbm(p*.7))*(.93+.14*noise(p*5.));if(N.z<.5)c*=.72;}
+ else if(k==43.){c=vec3(.23,.235,.24)*(.75+.4*fbm(p*.6));gloss=.35;vec2 u=abs(fract(p.xy/8.+.375)-.5);c*=1.-.35*smoothstep(.46,.49,max(u.x,u.y));}
+ else if(k==44.||k==47.){vec3 q=k==44.?Q:p;float g=noise(vec3(q.x*.14,q.y*2.6,q.z*2.6))*.5+noise(vec3(q.x*.4,q.y*7.,q.z*7.))*.35;c=(k==44.?vec3(.56,.36,.18):vec3(.74,.56,.34))*(.7+.5*g);if(k==44.)c*=1.-.6*(1.-smoothstep(.1,.35,min(q.x,32.-q.x)));}
+ else if(k==45.){c=vec3(.33,.22,.075);gloss=.4;}
+ else if(k==46.){c=mix(vec3(.4,.27,.16),vec3(.06,.04,.03),smoothstep(0.,-11.,p.z))*(.6+.8*fbm(p*.9));}
  else if(k==27.){c=vec3(.1,.2,.55);gloss=.5;}
  if(k==29.||k==30.){vec2 u=k==29.?vec2(p.y,p.x):vec2(p.y+p.x,p.x-p.y)*.5;float d=k==29.?max(0.,abs(p.x)>99.?0.:min(abs(p.x),abs(p.y))):max(0.,front(p).y);float r=floor(p.x/2.7+400.);c=vec3(.40,.24,.12)*(.75+.3*hash(vec3(r,1.,2.))+.25*noise(vec3(p.y*.2,p.x*2.,1.)));c*=1.-.6*(1.-smoothstep(.04,.1,min(fract(p.x/2.7+400.),1.-fract(p.x/2.7+400.))));c*=exp(-d*.2);}
  return c;}

@@ -258,7 +258,7 @@ gl.bindTexture(gl.TEXTURE_2D,flow);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0
 const EARTH=14,stuff=texture(gl.NEAREST,gl.NEAREST),plain=texture(gl.NEAREST,gl.NEAREST),figures=createFigures(gl,program,texture);
 let bigW=0,bigH=0,fine=true,redrawn=false,tones=null,tonesOf=-1;
 /* The mended patch in a floor: its picture also has some of the old floor around it */
-const HATCH=133,PILLAR=127;   // the pillar of a tower is in its picture already: it only hides people
+const PILLAR=127,COVERS={177:2,178:4,179:3,180:5};   // the pillar of a tower is in its picture already: it only hides people. Covers of holes outside: which material
 /* The art that takes the place of the furniture, once its picture is ready. quads: where it is in what was drawn last */
 let atlas=null,artImage=null,quads=[];
 function loadArt(){
@@ -271,13 +271,15 @@ function loadArt(){
 /* What has to be drawn: model, its corner in the castle, the part of it that shows */
 function furnish(cells){
   quads=[];const seen=new Set,twins=[];
+  /* a covered hole stays hidden */
+  const covers=now.items.filter(i=>!i.who&&COVERS[i.sprite]&&pixels(i.sprite)).map(i=>{const p=pixels(i.sprite);return[i.x+i.off+now.wx+p.w/2,i.y-p.h/2+now.wy]});
   for(let y=0,i=0;y<WH;y++)for(let x=0;x<WW;x++,i++){const v=cells[i]-1;if(v<0||(v&31&&x)||(v>>5&15&&y))continue;
-    const parts=art.tiles[v>>9];if(!parts)continue;const x0=x-(v&31),y0=y-(v>>5&15),key=x0+','+y0;if(seen.has(key))continue;seen.add(key);
+    const parts=art.tiles[v>>9];if(!parts)continue;const x0=x-(v&31),y0=y-(v>>5&15),key=x0+','+y0;if(seen.has(key))continue;seen.add(key);if(covers.some(c=>Math.abs(c[0]-x0-16)<12&&Math.abs(c[1]-y0-8)<7))continue;
     for(const[m,sx,sy]of parts){const[a,b,w,h]=art.boxes[m],l=Math.max(0,a-sx),u=Math.max(0,b-sy),r=Math.min(32,a+w-sx),d=Math.min(16,b+h-sy);
       if(l<r&&u<d)quads.push({x:x0+l,y:y0+u,w:r-l,h:d-u,sx:sx+l,sy:sy+u,t:atlas});twins.push([m,x0-sx,y0-sy])}}
   for(const i of now.items){if(i.who||i.sprite===PILLAR)continue;const s=art.sprites[i.sprite],p=pixels(i.sprite);if(!p)continue;const x=i.x+i.off+now.wx,y=Math.floor(i.y-p.h+now.wy);
     if(s){const[m,sx,sy,x0,y0,x1,y1]=s,twin=twins.some(t=>t[0]===m&&Math.abs(t[1]-x+sx)<2.5&&Math.abs(t[2]-y+sy)<2.5);quads.push({x:x+x0,y:y+y0,w:x1-x0,h:y1-y0,sx:sx+x0,sy:sy+y0,t:atlas,solid:twin})}
-    else if(i.sprite!==HATCH){const q={x,y,w:p.w,h:p.h,sprite:i.sprite};if(quads.some(a=>a.x<x+p.w&&x<a.x+a.w&&a.y<y+p.h&&y<a.y+a.h))quads.push(q)}}
+    else if(!COVERS[i.sprite]){const q={x,y,w:p.w,h:p.h,sprite:i.sprite};if(quads.some(a=>a.x<x+p.w&&x<a.x+a.w&&a.y<y+p.h&&y<a.y+a.h))quads.push(q)}}
 }
 function drawFurniture(K,rx,ry){
   const list=quads.filter(q=>q.x<rx+bigW/K&&q.x+q.w>rx&&q.y<ry+bigH/K&&q.y+q.h>ry);for(const q of list)if(q.sprite){const o=getSprite(q.sprite);q.t=o&&o.t}
@@ -297,9 +299,9 @@ function sortOut(){
   if(atlas){ /* the castle without its furniture, and then the things that have no new picture */
     const tiles=new Uint32Array(buffer(),e.ce_tiles_cells(),WW*WH),own=[];
     for(let i=0;i<ids.length;i++){const v=tiles[i]-1;if(v<0){ids[i]=0;flat[i]=0xff000000;continue}
-      const t=v>>9,m=art.map[t]?art.map[t][v&511]:materials.map[v];ids[i]=m;if(m)flat[i]=tones[m];else{const p=own[t]||(own[t]=new Uint32Array(buffer(),e.ce_cell_pixels(t),512));flat[i]=(p[v&511]|0xff000000)>>>0}}
+      const t=v>>9,m=art.map[t]?art.map[t][v&511]:materials.map[v];if(m===255){ids[i]=0;flat[i]=0xff000000;continue}ids[i]=m;if(m)flat[i]=tones[m];else{const p=own[t]||(own[t]=new Uint32Array(buffer(),e.ce_cell_pixels(t),512));flat[i]=(p[v&511]|0xff000000)>>>0}}
     for(const i of now.items){if(i.who||art.sprites[i.sprite])continue;const p=pixels(i.sprite);if(!p)continue;const x0=i.x+i.off+now.wx,y0=Math.floor(i.y-p.h+now.wy);
-      for(let y=Math.max(0,-y0);y<p.h&&y0+y<WH;y++)for(let x=Math.max(0,-x0);x<p.w&&x0+x<WW;x++){const c=p.s[y*p.w+x];if(c&&(i.sprite!==HATCH||(c&255)>144)){ids[(y0+y)*WW+x0+x]=0;flat[(y0+y)*WW+x0+x]=c}}}
+      for(let y=Math.max(0,-y0);y<p.h&&y0+y<WH;y++)for(let x=Math.max(0,-x0);x<p.w&&x0+x<WW;x++){const c=p.s[y*p.w+x];if(!c)continue;const j=(y0+y)*WW+x0+x,cover=COVERS[i.sprite]||0,r=cover?Math.hypot((x-15.5)/13,(y-7.5)/6.4):0;ids[j]=cover;flat[j]=cover?r<1.08&&r>.9?0xff000000|(tones[cover]&0xfefefe)>>>1:tones[cover]:c}}
     furnish(tiles);
   }else for(let i=0;i<ids.length;i++){const m=cells[i]?materials.map[cells[i]-1]:0;ids[i]=m;flat[i]=m?tones[m]:world[i]}
   /* A tunnel is nothing but earth: there, the light and the shade of the original show the way */
@@ -452,7 +454,7 @@ function draw(view,time){
     const o=old.get(i.who);i.px=i.x;i.py=i.y;
     if(moved&&o&&Math.hypot(o.x-i.x,o.y-i.y)<12){i.px=mix(o.x,i.x,k);i.py=mix(o.y,i.y,k)}
     if(i.who<128)i.pose=pose(i,time);
-    if(i.who<128&&!now.tunnel&&ns<MAX_SHADOWS)shadows.set([i.px+i.off+6,i.py-2,1],3*ns++);
+    if(i.who<128&&!now.tunnel&&i.sprite!==208&&ns<MAX_SHADOWS)shadows.set([i.px+i.off+6,i.py-2,1],3*ns++);
   }
   const vp=[cx,cy,2/vw,2/vh],hour=new Int32Array(buffer(),e.ce_get_panel(),2),h=hour[0]+hour[1]/60;
   /* Daylight outside: cool at night, warm around dawn and dusk */
@@ -468,9 +470,9 @@ function draw(view,time){
   gl.uniform4f(castle.u.rect,Math.max(cx-vw/2,rx-now.wx),Math.max(cy-vh/2,ry-now.wy),Math.min(vw,rw),Math.min(vh,rh));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   /* 3 and 4. People, and what is in front of them */
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);common(person);gl.uniform1f(person.u.soft,Math.min(.2,.7*UP/s*.5/RANGE));
-  const drawn=[],hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
+  let asleep=0;const drawn=[],hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
   for(const i of now.items){
-    if(i.who&&i.who!==127){
+    if(i.who&&i.who!==127){if(i.sprite===208)asleep=1e3;
       const p=i.pose||{a:i.sprite,b:i.sprite,offA:i.off,offB:i.off,m:1};
       const f=redrawn&&i.who<128?figures.get(p.a,p.b,p.m,i.who,Math.max(3,Math.min(8,Math.ceil(s-.1)))):null;
       if(f){const r=[i.px+9+f.x,i.py-3.5+f.y,f.w,f.h];gl.useProgram(figure.p);common(figure);bind(figure,'a',0,f.t);gl.uniform4fv(figure.u.ra,r);gl.uniform4fv(figure.u.rect,r);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawn.push(r);continue}
@@ -479,7 +481,7 @@ function draw(view,time){
       gl.useProgram(person.p);bind(person,'a',0,a.t);bind(person,'b',2,b.t);gl.uniform4fv(person.u.ra,ra);gl.uniform4fv(person.u.rb,rb);gl.uniform1f(person.u.t,p.m);gl.uniform4fv(person.u.rect,r);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawn.push(r);
     }else if(drawn.length){
-      const s=redrawn&&atlas&&art.sprites[i.sprite],p=s&&pixels(i.sprite);let o,r,mask;
+      const s=redrawn&&atlas&&(art.sprites[asleep+i.sprite]||art.sprites[i.sprite]),p=s&&pixels(i.sprite);let o,r,mask;
       if(p){const x=i.x+i.off,y=Math.floor(i.y-p.h);o={t:atlas};r=[x+s[3],y+s[4],s[5]-s[3],s[6]-s[4]];mask=[x-s[1],y-s[2],artImage.width/art.unit,artImage.height/art.unit]}
       else{o=getSprite(i.sprite);if(!o)continue;r=mask=place(o,i.x,i.y,i.off)}
       if(!drawn.some(d=>hit(d,r)))continue;

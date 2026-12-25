@@ -719,6 +719,8 @@ float ce_scene_progress(void)
 }
 bool ce_scene_shown(void) { return running && scene_shown; }
 float ce_fade(void) { return fade_value; }
+/* The story picture that fills the screen (TO_SOLITARY and so on, see colditz.h), or -1 */
+int ce_picture(void) { return (running && !scene_shown && !intro && !paused && !game_menu && (game_state & GAME_STATE_STATIC_PIC)) ? current_picture : -1; }
 const uint32_t* ce_world(void) { return softgl_world(); }
 const uint32_t* ce_world_cells(void) { return softgl_world_cells(); }
 const uint32_t* ce_tiles_cells(void) { return softgl_tiles_cells(); }

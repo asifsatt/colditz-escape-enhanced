@@ -9,7 +9,7 @@ const MAX=34,STEPS=6,KEEP=130;
 /* The parts: 1 jacket, 2 trousers, 3 hands, 4 boots, 5 head, 6 cap, 7 rifle, 8 neck, 9 armband. Lengths are castle pixels. */
 const DRAW=`#version 300 es
 precision highp float;precision highp int;
-uniform vec4 A[${MAX}],B[${MAX}];uniform int kind[${MAX}],n;uniform vec4 frame;uniform float px;uniform vec3 F,R,U,chest,hF,hR,hU,head,coat,legs,hair,skin;uniform int guard;
+uniform vec4 A[${MAX}],B[${MAX}];uniform int kind[${MAX}],n;uniform vec4 frame;uniform float px;uniform vec3 F,R,U,chest,hF,hR,hU,head,coat,legs,hair,skin;uniform int guard;uniform float cut,shut;
 out vec4 color;
 const vec3 V=vec3(0.,-.866,-.5);
 float part(int i,vec3 p){vec3 a=A[i].xyz,b=B[i].xyz-a,q=p-a;float h=clamp(dot(q,b)/max(dot(b,b),1e-4),0.,1.);return length(q-b*h)-mix(A[i].w,B[i].w,h);}
@@ -24,12 +24,14 @@ float cap(vec3 p){vec3 q=p-head;vec3 l=vec3(dot(q,hR),dot(q,hF),dot(q,hU));
  float top=max(length((l-vec3(0.,.1,2.35)).xy)-3.15-.25*l.z*.3,abs(l.z-2.45)-.72)-.25,band=max(length(l.xy)-2.62,abs(l.z-1.35)-.62)-.12;
  float peak=max(max(length(l.xy-vec2(0.,1.35))-2.45,abs(l.z-1.-.22*(2.-l.y))-.13),1.5-l.y);return min(min(top,band),peak);}
 /* Distance, and the nearest part */
-float near(vec3 p,out int m){float d=1e3,cloth=1e3,c=1e3;m=0;
+float near(vec3 p,out int m){float d=1e3,cloth=1e3,quilt=1e3,c=1e3;m=0;
  for(int i=0;i<n;i++){float e=part(i,p);int k=kind[i];
   if(k==1){float h=clamp(.5+.5*(cloth-e)/1.1,0.,1.);cloth=mix(cloth,e,h)-1.1*h*(1.-h);}
+  else if(k==10){float h=clamp(.5+.5*(quilt-e)/2.6,0.,1.);quilt=mix(quilt,e,h)-2.6*h*(1.-h);}
   else if(e<d){d=e;m=k;}}
+ if(quilt<d){d=quilt;m=10;}
  if(cloth<d){d=cloth;m=1;}
- c=skull(p);if(c<d){d=c;m=5;}c=cap(p);if(c<d){d=c;m=6;}return d;}
+ c=skull(p);if(c<d){d=c;m=5;}c=cap(p);if(c<d){d=c;m=6;}return max(d,cut-p.z);}
 float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}
@@ -59,12 +61,14 @@ void main(){
  else if(m==3||m==8){c=skin*(.95+.1*fold);}
  else if(m==4){c=vec3(.085,.07,.06);shiny=.8;}
  else if(m==7){c=mix(vec3(.23,.12,.055),vec3(.1),step(.5,noise(p*.4)));shiny=.7;}
+ else if(m==10){c=vec3(.25,.31,.16)*(.8+.3*fold);}
  else if(m==9){c=vec3(.62,.07,.06)*(.9+.15*fold);}
  else{vec3 w=p-head;vec3 h=vec3(dot(w,hR),dot(w,hF),dot(w,hU));
   if(m==5){c=skin;float f=step(.6,h.y);vec2 u=vec2(abs(h.x)-.98,h.z-.05);
    c=mix(c,skin*vec3(1.1,.72,.62),.35*f*(1.-smoothstep(.2,1.,length(vec2(abs(h.x)-1.4,h.z+1.)))));
    c*=1.-.28*f*(1.-smoothstep(.45,.95,length(u*vec2(.9,1.3))));                                                       /* eye sockets */
-   c=mix(c,vec3(.93,.9,.85),f*(1.-smoothstep(.0,px,length(u*vec2(1.,1.7))-.5)));c=mix(c,vec3(.06,.05,.05),f*(1.-smoothstep(0.,px,length(u*vec2(1.,.85))-.27)));
+   if(shut>.5)c=mix(c,skin*.35,f*(1.-smoothstep(0.,px,abs(u.y+.12-.25*u.x*u.x)-.07))*step(abs(u.x),.55));else{
+   c=mix(c,vec3(.93,.9,.85),f*(1.-smoothstep(.0,px,length(u*vec2(1.,1.7))-.5)));c=mix(c,vec3(.06,.05,.05),f*(1.-smoothstep(0.,px,length(u*vec2(1.,.85))-.27)));}
    c=mix(c,hair*.8,f*(1.-smoothstep(0.,px,abs(u.y-.78+.12*u.x*u.x)-.1))*step(abs(u.x),.62)*.8);                       /* brow */
    c=mix(c,skin*vec3(.62,.38,.35),f*(1.-smoothstep(0.,px,abs(h.z+1.75)-.08))*step(abs(h.x),.7)*.8);                          /* mouth */
    c=mix(c,hair,.13*f*smoothstep(-1.,-1.6,h.z));}
@@ -88,7 +92,7 @@ const draw=program(FULL,DRAW),target=gl.createFramebuffer(),done=new Map;
 /* ---- Poses ----
    Angles are in the plane the figure looks along, from straight down (0), positive to the front. lean and nod are from upright.
    hip: height of the hips. x, y: where that is in the original's picture, from the middle of the feet. out: how far the arms are off the body. */
-const D=Math.PI/4,P=(o)=>({yaw:2,hip:18.6,lean:.03,nod:0,thigh:[0,0],shin:[0,0],arm:[-.04,-.04],fore:[.14,.14],out:.2,in:0,x:0,y:0,gun:0,...o});
+const D=Math.PI/4,P=(o)=>({cut:-99,blanket:0,yaw:2,hip:18.6,lean:.03,nod:0,thigh:[0,0],shin:[0,0],arm:[-.04,-.04],fore:[.14,.14],out:.2,in:0,x:0,y:0,gun:0,...o});
 const table=new Map;
 const swing=(a,s)=>s>0?[a,-a]:[-a,a];
 function strides(first,guard,run){for(let d=0;d<8;d++)for(let f=0;f<3;f++){
@@ -112,10 +116,14 @@ for(const[a,g]of[[169,0],[173,1]]){
 for(const[a,g]of[[181,0],[193,1]])[3,1,7,5].forEach((d,k)=>{for(let f=0;f<3;f++){const s=f-1;
   table.set(a+3*k+f,{guard:g,p:P({yaw:d,hip:8.4,lean:1.32,nod:-1,thigh:[.42*s+.08,-.42*s+.08],shin:[-1.5,-1.5],arm:[.2-.5*s,.2+.5*s],fore:[.5-.35*s,.5+.35*s],out:.16})})}});
 
+/* Out of a tunnel: only the top of the head is above the ground */
+table.set(24,{guard:0,p:P({yaw:2,hip:-14.6,lean:.1,cut:0})});
+/* In bed, under the blanket */
+table.set(208,{guard:0,p:P({yaw:1,hip:2.2,lean:-1.55,nod:.2,thigh:[1.5,1.5],shin:[1.5,1.5],arm:[1.56,1.56],fore:[1.7,1.7],out:0,in:.5,blanket:1,x:8.6,y:2.6})});
 const mix=(a,b,t)=>a+(b-a)*t;
 function between(a,b,t){
-  if(t<=0)return a;if(t>=1)return b;const o={gun:t<.5?a.gun:b.gun};
-  for(const k in a){if(k==='gun')continue;if(k==='yaw'){let d=(b.yaw-a.yaw)%8;if(d>4)d-=8;if(d<-4)d+=8;o.yaw=a.yaw+d*t}
+  if(t<=0)return a;if(t>=1)return b;const o={gun:t<.5?a.gun:b.gun,cut:Math.max(a.cut,b.cut),blanket:b.blanket};
+  for(const k in a){if(k in o)continue;if(k==='yaw'){let d=(b.yaw-a.yaw)%8;if(d>4)d-=8;if(d<-4)d+=8;o.yaw=a.yaw+d*t}
     else o[k]=Array.isArray(a[k])?a[k].map((v,i)=>mix(v,b[k][i],t)):mix(a[k],b[k],t)}
   return o;
 }
@@ -145,6 +153,7 @@ function build(p,guard){
   if(p.gun===1)put(7,add(chest,[R,2.6],[B,-3.7],[U,-9]),.55,add(chest,[R,3.4],[B,-3.5],[U,2]),.5),put(7,add(chest,[R,3.4],[B,-3.5],[U,2]),.32,add(chest,[R,3.8],[B,-3.4],[U,8.5]),.26);
   if(p.gun>1){const a=list.right,b=list.left,v=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...v)||1,w=p.gun===3?F:v.map(x=>x/l),z=p.gun===3?.02:0;
     put(7,add(a,[w,-4.5],[Z,z-.6]),.8,add(a,[w,4]),.55);put(7,add(a,[w,4]),.4,add(a,[w,12]),.27)}
+  if(p.blanket)for(const s of[-2.6,0,2.6])put(10,add(hips,[U,9.5],[R,s*1.35],[Z,.7]),3.4,add(hips,[U,-17],[R,s],[Z,-.3]),2.5);
   const nod=p.nod+p.lean,hU=add([0,0,0],[F,Math.sin(nod)],[Z,Math.cos(nod)]),hF=add([0,0,0],[F,Math.cos(nod)],[Z,-Math.sin(nod)]);
   const neck=add(shoulders,[U,1.2]),head=add(neck,[hU,3.7],[hF,.45]);put(8,add(shoulders,[U,-.3]),1.35,add(neck,[hU,1.6]),1.25);
   return{list,F:B,R,U,chest,hF,hU,head};
@@ -166,17 +175,17 @@ function get(from,to,m,who,detail){
   const q=a===b?STEPS:Math.round(m*STEPS),look=who>4?4+who%2:who-1,key=[a===b?to:q>=STEPS?to:from,q>=STEPS?to:q<=0?from:to,q%STEPS,look,who%4,detail].join();
   let o=done.get(key);if(o){o.used=++clock;return o}
   const p=between(a.p,b.p,q/STEPS),f=build(p,b.guard);
-  let[x0,x1,y0,y1]=extent(f);x0=Math.floor(x0-1);y0=Math.floor(y0-1);const w=Math.ceil(x1+1)-x0,h=Math.ceil(y1+1)-y0,W=w*detail,H=h*detail;
+  let[x0,x1,y0,y1]=extent(f);x0=Math.floor(x0-1);y0=Math.floor(y0-1);if(p.cut>-9)y0=Math.max(y0,Math.floor(p.cut*.866)-3);const w=Math.ceil(x1+1)-x0,h=Math.ceil(y1+1)-y0,W=w*detail,H=h*detail;
   const A=new Float32Array(4*MAX),B=new Float32Array(4*MAX),kind=new Int32Array(MAX);f.list.forEach(([k,c,r,d,s],i)=>{A.set([...c,r],4*i);B.set([...d,s],4*i);kind[i]=k});
   const t=texture(gl.LINEAR,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   const blend=gl.isEnabled(gl.BLEND),view=gl.getParameter(gl.VIEWPORT),u=draw.u;gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.viewport(0,0,W,H);gl.useProgram(draw.p);
-  gl.uniform4fv(u.A,A);gl.uniform4fv(u.B,B);gl.uniform1iv(u.kind,kind);gl.uniform1i(u.n,f.list.length);gl.uniform4f(u.frame,x0,y0,0,0);gl.uniform1f(u.px,1/detail);gl.uniform1i(u.guard,b.guard);
+  gl.uniform4fv(u.A,A);gl.uniform4fv(u.B,B);gl.uniform1iv(u.kind,kind);gl.uniform1i(u.n,f.list.length);gl.uniform4f(u.frame,x0,y0,0,0);gl.uniform1f(u.px,1/detail);gl.uniform1f(u.cut,p.cut);gl.uniform1f(u.shut,p.blanket);gl.uniform1i(u.guard,b.guard);
   for(const k of['F','R','U','chest','hF','hU','head'])gl.uniform3fv(u[k],f[k]);gl.uniform3fv(u.hR,f.R);
   gl.uniform3fv(u.coat,b.guard?[.2,.29,.47]:[.36,.38,.17]);gl.uniform3fv(u.legs,b.guard?[.16,.22,.36]:[.3,.31,.145]);gl.uniform3fv(u.hair,HAIR[look]);gl.uniform3fv(u.skin,SKIN[who%4]);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(...view);if(blend)gl.enable(gl.BLEND);
   if(done.size>=KEEP){let old=null;for(const[k,v]of done)if(!old||v.used<old[1].used)old=[k,v];gl.deleteTexture(old[1].t);done.delete(old[0])}
   o={t,x:x0+p.x,y:p.y-(y0+h),w,h,used:++clock};done.set(key,o);return o;
 }
-return{get};
+return{get,build,P};
 }

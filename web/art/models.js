@@ -138,5 +138,9 @@ const MODELS={
   officer:[wallF+`{vec3 f=front(p);put(max(box_(f,vec3(-10.,-.7,0.),vec3(10.,0.,24.),MF,.4),-box_(f,vec3(-8.,-3.,2.),vec3(8.,-.0,22.),MF,.1)),8.);put(fb(f,vec3(-8.4,-.42,1.6),vec3(8.4,0.,22.4)),28.);}`,-13,-27,26,31],
   toilet:[wall+floor+TOILET,-3,-60,36,70],shower:[wallR+mirror(SHOWER),-12,-36,24,44],
 };
-const{ITEMLIB,ITEMS}=require('./items.js');Object.assign(MODELS,ITEMS);
-module.exports={LIB:LIB+ITEMLIB,MODELS};
+/* what is in front of somebody in the lower bunk */
+MODELS.bedTop=[floor+BED.replace('int k=0;','int k=1;').replace('i<4;i++){','i<4;i++){if(i==2)continue;')+'put(bx(p,vec3(.6,-.2,3.8),vec3(26.6,1.,9.8)),2.1);put(bx(p,vec3(26.,.4,3.8),vec3(27.2,16.4,9.8)),2.2);',...MODELS.bed.slice(1)];
+/* doorways without a door */
+MODELS.passR=[floor+mirror(LEFT+FRAME+PASSAGE+BEYOND),...MODELS.frameR.slice(1)];MODELS.passF=[MODELS.frameF[0].split('\n')[0]+'}',...MODELS.frameF.slice(1)];
+const{ITEMLIB,ITEMS}=require('./items.js'),{FLOORLIB,FLOORS}=require('./floor.js');Object.assign(MODELS,ITEMS,FLOORS);
+module.exports={LIB:LIB+ITEMLIB+FLOORLIB,MODELS};

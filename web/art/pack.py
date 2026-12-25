@@ -33,6 +33,11 @@ TILES = [
     ("stairsA", (32, 79), [[360, 361], [370, 371], [380, 381], [390, 391], [400, 401], [410, (411, 421)]]),
     ("stairsB", (32, 79), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 383]]),
     ("stairsC", (32, 79), [[362, 363], [372, 373], [382, 0], [392, 0], [402, 0], [412, 0]]),
+    ("frameL", (0, 48.5), [[399], [409], [419]]), ("passR", (32, 48.5), [[369], [379], [389]]), ("passF", (15.7, 47.5), [[418], [428], [438]]),
+    ("outSW", (0, 0), [[465]]), ("outSE", (0, 0), [[466]]), ("outNW", (0, 0), [[455]]), ("outW", (0, 0), [[458]]), ("outE", (0, 0), [[468]]), ("outS", (0, 0), [[467]]),
+    ("outTower", (0, 0), [[411]]),
+    ("duckA", (0, 0), [[102, 0, 0]]), ("duck", (0, 0), [[0, 93, 0], [112, 103, 0]]), ("duckZ", (0, 0), [[0, 0, 0], [0, 0, 0], [0, 0, 114]]),
+    ("steps", (0, 0), [[118]]), ("pit", (16, 8), [[(162, 163, 194, 195)]]), ("pitW", (16, 8), [[205]]),
     ("desk", (14, 20), [[174, 175], [184, 185]]),
 ]
 # sprite: model, and its anchor from the sprite's corner
@@ -43,6 +48,7 @@ SPRITES = {
     145: ("safe", 0, 35), 162: ("fire0", 0, 48.5, 0, 32, 0, 36), 163: ("fire1", 0, 48.5, 0, 32, 0, 36), 164: ("fire2", 0, 48.5, 0, 32, 0, 36),
 }
 SPRITES.update({
+    133: ("hatch", 16, 8), 1123: ("bedTop", 1.5, 41.5, -9, 16), 1124: ("bedTop", -14.5, 41.5, 0, 99),
     150: ("f_papers", 8, 4.5), 151: ("f_key1", 3.5, 2.5), 152: ("f_saw", 6, 3), 153: ("f_pickaxe", 8, 4.5), 154: ("f_shovel", 8, 4.5), 156: ("f_stethoscope", 6, 5.5),
     157: ("f_lockpick", 6, 2.5), 158: ("f_stone", 1.5, 2.5), 159: ("f_pass", 7, 3.5), 161: ("f_rifle", 3, 15), 165: ("f_guard", 6.5, 6.5), 166: ("f_prisoner", 6.5, 6.5),
     167: ("f_key2", 3.5, 2.5), 168: ("f_candle", 2.5, 7.5),
@@ -92,7 +98,7 @@ def fit(d, cells, folder):
                 t = t[0] if isinstance(t, tuple) else t
                 im.paste(Image.fromarray(rgb[t]), (i*32, j*16))
         todo.append((name, a, im, str(rows[0][0])))
-    for i, v in SPRITES.items():
+    for i, v in ((i, v) for i, v in SPRITES.items() if i < 1000):
         im = Image.new("RGB", sprites[i].size, (60, 90, 130))
         im.paste(sprites[i], (0, 0), sprites[i])
         todo.append((v[0], v[1:3], im, "s%d" % i))
@@ -201,6 +207,13 @@ def behind(cells):
     y, x = np.mgrid[80.5:96, .5:32]
     for t, left in ((410, 0), (412, 0), (411, 32), (421, 32)):
         out[t] = np.where(((x + left - 32)/32)**2 + ((y - 79)/16.6)**2 > 1, 0, out[t])
+    # the bookcase covers so much that only floor is left around it, but it stands against the wall
+    y, x = np.mgrid[.5:48, .5:32]
+    for i, t in enumerate((453, 463, 473)):
+        out[t] = np.where((y + x/2 < 51.5)[i*16:i*16+16] & (stuff[t] != 1), 15, out[t])
+    # the old arrows on the way out turn black
+    for t in (411, 455, 458, 465, 466, 467, 468):
+        out[t] = np.where(areas((stuff[t] == 0) & (cells[t] != 0) & (out[t] != 1) | (stuff[t] == 0) & (cells[t] != 0) & np.isin(t, (458, 467, 468)), 25), 255, stuff[t] if t != 411 else out[t])
     return out
 
 

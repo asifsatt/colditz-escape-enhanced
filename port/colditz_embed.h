@@ -129,6 +129,7 @@ const ce_scene* ce_get_scene(int previous);
 float ce_scene_progress(void);      /* 0 to 1, from the previous scene to the current one */
 bool ce_scene_shown(void);
 float ce_fade(void);
+int ce_picture(void);               /* which story picture fills the screen, or -1 */
 const uint32_t* ce_world(void);     /* the castle without people, WORLD_WIDTH*WORLD_HEIGHT (see softgl.h) */
 const uint32_t* ce_world_cells(void); /* which tile each of those pixels comes from (see softgl.h) */
 const uint32_t* ce_tiles_cells(void); /* the same, without the furniture and doors that are drawn on top */
