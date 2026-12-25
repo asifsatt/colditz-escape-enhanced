@@ -258,7 +258,7 @@ gl.bindTexture(gl.TEXTURE_2D,flow);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,WW,WH,0
 const EARTH=14,stuff=texture(gl.NEAREST,gl.NEAREST),plain=texture(gl.NEAREST,gl.NEAREST),figures=createFigures(gl,program,texture);
 let bigW=0,bigH=0,fine=true,redrawn=false,tones=null,tonesOf=-1;
 /* The mended patch in a floor: its picture also has some of the old floor around it */
-const HATCH=133;
+const HATCH=133,PILLAR=127;   // the pillar of a tower is in its picture already: it only hides people
 /* The art that takes the place of the furniture, once its picture is ready. quads: where it is in what was drawn last */
 let atlas=null,artImage=null,quads=[];
 function loadArt(){
@@ -275,7 +275,7 @@ function furnish(cells){
     const parts=art.tiles[v>>9];if(!parts)continue;const x0=x-(v&31),y0=y-(v>>5&15),key=x0+','+y0;if(seen.has(key))continue;seen.add(key);
     for(const[m,sx,sy]of parts){const[a,b,w,h]=art.boxes[m],l=Math.max(0,a-sx),u=Math.max(0,b-sy),r=Math.min(32,a+w-sx),d=Math.min(16,b+h-sy);
       if(l<r&&u<d)quads.push({x:x0+l,y:y0+u,w:r-l,h:d-u,sx:sx+l,sy:sy+u,t:atlas});twins.push([m,x0-sx,y0-sy])}}
-  for(const i of now.items){if(i.who)continue;const s=art.sprites[i.sprite],p=pixels(i.sprite);if(!p)continue;const x=i.x+i.off+now.wx,y=Math.floor(i.y-p.h+now.wy);
+  for(const i of now.items){if(i.who||i.sprite===PILLAR)continue;const s=art.sprites[i.sprite],p=pixels(i.sprite);if(!p)continue;const x=i.x+i.off+now.wx,y=Math.floor(i.y-p.h+now.wy);
     if(s){const[m,sx,sy,x0,y0,x1,y1]=s,twin=twins.some(t=>t[0]===m&&Math.abs(t[1]-x+sx)<2.5&&Math.abs(t[2]-y+sy)<2.5);quads.push({x:x+x0,y:y+y0,w:x1-x0,h:y1-y0,sx:sx+x0,sy:sy+y0,t:atlas,solid:twin})}
     else if(i.sprite!==HATCH){const q={x,y,w:p.w,h:p.h,sprite:i.sprite};if(quads.some(a=>a.x<x+p.w&&x<a.x+a.w&&a.y<y+p.h&&y<a.y+a.h))quads.push(q)}}
 }
@@ -495,6 +495,7 @@ function drawMenu(x,y,w,h){
 /* A sprite on a canvas, for buttons */
 function icon(id,canvas,crop=0){
   if(redrawn&&artImage&&id>212&&id<217){const s=32*art.unit,c=canvas.getContext('2d'),p=pixels(id);canvas.width=canvas.height=192;c.drawImage(artImage,(id-213+.13)*s,(art.faces*art.unit+.05*s),s*.74,s*.74,0,0,192,192);return{w:p.w-2*crop,h:p.h-2*crop}}
+  if(redrawn&&artImage&&id>230&&id<246){const[x,y]=art.icons[id-231],u=art.unit,w=(32-2*crop)*u,h=(16-2*crop)*u;canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(artImage,(x+crop)*u,(y+crop)*u,w,h,0,0,w,h);return{w:32-2*crop,h:16-2*crop}}
   const p=pixels(id);if(!p)return null;const w=p.w-2*crop,h=p.h-2*crop,c=new Uint32Array(w*h);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)c[y*w+x]=p.s[(y+crop)*p.w+x+crop];
   const big=scale2x(scale2x(c,w,h),w*2,h*2);canvas.width=w*4;canvas.height=h*4;

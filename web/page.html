@@ -99,7 +99,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
   <fieldset><legend>Graphics</legend>
     <label><input type="radio" name="graphics" value="classic"><span>Classic<small>The pixels of 1991.</small></span></label>
     <label><input type="radio" name="graphics" value="enhanced"><span>Enhanced<small>The original drawings with smooth outlines, light and shadows.</small></span></label>
-    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, rooms, furniture and portraits, drawn for today's screens.</small></span></label></fieldset>
+    <label><input type="radio" name="graphics" value="remake"><span>Remake<small>New people, rooms, furniture, items and portraits, drawn for today's screens.</small></span></label></fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="controls" value="both"><span>Stick and tap<small>Drag on the left side to move freely, or tap a place or a door to walk there.</small></span></label>
     <label><input type="radio" name="controls" value="stick"><span>Stick only</span></label>
@@ -117,7 +117,7 @@ fieldset label{display:flex;gap:10px;align-items:baseline;padding:7px 0}fieldset
 <dialog id="help"><h2>How to play</h2>
   <h3>Your goal</h3><p>Get your four prisoners out of the castle. Whoever leaves the grounds needs German papers, or he is taken back to solitary.</p>
   <h3>Moving</h3><p>Drag anywhere on the left side of the screen, or tap a place or a door to walk there. At a locked door, your prisoner waits a few seconds, so that you can tap Use. Settings has the choice between stick, tap, or both. The castle's walls run along the diagonals. Running is faster, but guards notice, and it is tiring. Sleep in your own quarters to recover.</p>
-  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, rooms, furniture and portraits.</p>
+  <h3>View</h3><p>Tap Zoom to go from the whole view to a full screen, large or extra large one. For the look of the original, choose Classic under Settings, Graphics. Enhanced smooths the original drawings, and Remake has new people, rooms, furniture, items and portraits.</p>
   <h3>Switching prisoners</h3><p>Tap a face. The 2×2 button pauses the game and shows everybody: tap a view to take over from there. A red ring means that a guard is after that prisoner.</p>
   <h3>Items</h3><p>Stand on an item and tap Take. Tap the item button to go through what you carry, and Use to use it.</p>
   <h3>Doors</h3><p>Walk into a locked door with the right item selected, and tap Use. Low security doors take a lock-pick, grade one doors key one, and grade two doors key two. Each is used up.</p>
@@ -219,7 +219,7 @@ function unpackArt(){
   for(let i=0,o=0;i<runs.length;i+=2){all.fill(runs[i],o,o+runs[i+1]);o+=runs[i+1]}
   a.map={};a.behind.forEach((t,i)=>a.map[t]=all.subarray(i*512,i*512+512));a.ready=newFaces;return a;
 }
-const newFaces=()=>{for(let i=1;i<5;i++)buttons['p'+i].sprite=-1;showStatus.off=null};
+const newFaces=()=>{for(let i=1;i<5;i++)buttons['p'+i].sprite=-1;buttons.next.sprite=-1;showStatus.off=null};
 function setUpDisplay(){
   gl=screen.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
   if(gl){

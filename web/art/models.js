@@ -136,7 +136,7 @@ const MODELS={
   arch:[floor+ARCH,0,-66,32,70],notices:[wallR+mirror(NOTICES),-22,-36,26,40],
   banner:[wallF+BANNER,-18,-50,36,54],
   officer:[wallF+`{vec3 f=front(p);put(max(box_(f,vec3(-10.,-.7,0.),vec3(10.,0.,24.),MF,.4),-box_(f,vec3(-8.,-3.,2.),vec3(8.,-.0,22.),MF,.1)),8.);put(fb(f,vec3(-8.4,-.42,1.6),vec3(8.4,0.,22.4)),28.);}`,-13,-27,26,31],
-  stove:[floor+`put(cz(p,vec3(0.,0.,1.),64.,5.8),31.);for(int i=0;i<5;i++)put(cz(p,vec3(0.,0.,float(i)*13.+4.),1.2,6.2),7.);put(cz(p,vec3(0.,0.,64.),1.6,6.3),7.);put(cap(p,vec3(0.,0.,50.),vec3(7.,7.,60.),4.),31.);put(cz(p,vec3(0.,0.,0.),1.6,7.6),7.);`,-10,-74,28,82],
   toilet:[wall+floor+TOILET,-3,-60,36,70],shower:[wallR+mirror(SHOWER),-12,-36,24,44],
 };
-if(typeof module!=='undefined')module.exports={LIB,MODELS};
+const{ITEMLIB,ITEMS}=require('./items.js');Object.assign(MODELS,ITEMS);
+module.exports={LIB:LIB+ITEMLIB,MODELS};

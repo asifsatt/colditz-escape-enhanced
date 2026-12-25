@@ -12,7 +12,7 @@ The first version is a separate project: https://github.com/asifsatt/colditz-esc
 - `web/renderer.js`: the HD view (WebGL2), for the graphics modes Enhanced and Remake (Settings; Classic is the engine's own picture).
   Remake also needs `web/figures.js` (people as jointed 3D figures, one pose per original sprite) and `web/materials.json` (what every
   pixel of the tiles is made of, made by `web/materials.py`).
-  `web/art/`: Remake's furniture, doors and portraits. `models.js` and `faces.js` are 3D models, `make.js` draws them with Chromium, and
+  `web/art/`: Remake's furniture, doors and portraits. `models.js`, `items.js` and `faces.js` are 3D models, `make.js` draws them with Chromium, and
   `pack.py` says which tile or sprite each one replaces (`fit` shows them over the original) and writes `art.webp` and `art.json`.
   `web/page.html`: buttons, status bar, saves. `web/files.c`: files in memory.
 - `Colditz Escape/`: the 1991 game data. Read only.

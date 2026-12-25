@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Draws the models of models.js, and the portraits, with Chromium. Needs Playwright.
+/* Draws the models of models.js and items.js, and the portraits, with Chromium. Needs Playwright.
    Usage: make.js <folder> [name...]: writes <folder>/<name>.png, 8 pixels per castle pixel. Then run pack.py */
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),{LIB,MODELS}=require('./models.js'),{PORTRAIT,FACES}=require('./faces.js');
 const NOISE=`
@@ -46,6 +46,19 @@ vec3 paint(float m,vec3 p,vec3 N,out float gloss){
    /* an eagle */
    float w=abs(u.x);bool b=(length(u/vec2(1.5,3.2))<1.)||(length(u-vec2(0.,3.6))<1.05)||(w<5.6&&w>.6&&u.y<3.2-.12*w&&u.y>.9-.0*w-1.9*fract(w*.9)*step(1.4,w))||(u.y<-2.2&&u.y>-4.6&&w<.5+(-2.2-u.y)*.75);if(b&&r<6.4)c=vec3(.09,.085,.08);}
  else if(k==31.){c=vec3(.42,.43,.44)*(.8+.35*fbm(p*.7));gloss=.35;}
+ else if(k==32.){c=vec3(.66,.67,.69)*(.86+.2*noise(p*3.));gloss=.9;}
+ else if(k==33.){c=vec3(.33,.38,.19)*(.82+.25*noise(p*4.)+.08*sin(p.x*22.)*sin((p.y+p.z)*22.));if(x>.05)c*=1.2;}
+ else if(k==34.){c=vec3(.36,.42,.45)*(.82+.25*noise(p*4.)+.08*sin(p.x*22.)*sin((p.y+p.z)*22.));if(x>.05)c=vec3(.2,.25,.24);}
+ else if(k==35.){vec2 u=Q.xy;c=vec3(.89,.85,.73)*(.95+.08*noise(p*3.));if(abs(abs(u.x)-10.2)<.18&&abs(u.y)<5.4||abs(abs(u.y)-5.4)<.18&&abs(u.x)<10.2)c=vec3(.2,.27,.45);if(u.y>2.6&&u.y<4.5&&u.x>-9.&&u.x<1.&&fract(u.x*.42)<.72)c=vec3(.13,.24,.5);
+  float l=fract(u.y*.62+.2);if(u.y<1.8&&u.y>-4.6&&u.x>-9.&&u.x<2.6-.8*floor(u.y*.62)&&l<.34&&noise(vec3(u.x*2.2,floor(u.y*.62)*7.,1.))>.3)c=vec3(.2);vec2 v=u-vec2(6.2,-.4);float r=length(v);if(abs(r-3.)<.32||(abs(v.x)<.42&&abs(v.y)<2.)||(abs(v.y-.7+.25*abs(v.x))<.45&&abs(v.x)<2.1))c=mix(c,vec3(.68,.1,.08),.9);}
+ else if(k==36.||k==37.){vec2 u=k==36.?Q.xy:vec2(length(vec2(p.x+p.y,p.x-p.y)),p.z*1.1547);float r=floor(u.y/6.2);u.x+=3.1*mod(r,2.)+2.*hash(vec3(r,3.,1.));float n=floor(u.x/9.6);vec2 f=vec2((fract(u.x/9.6)-.5)*9.6,(fract(u.y/6.2)-.5)*6.2);float h=hash(vec3(n,r,5.));vec2 e=abs(f)-vec2(4.5,2.85)+.7;float d=length(max(e,0.))+min(max(e.x,e.y),0.)-.7+.25*(noise(p*1.3)-.5);
+  c=vec3(.5,.48,.44)*(.68+.5*h)*(.8+.35*fbm(p*.8))*mix(vec3(1.06,1.,.92),vec3(.94,1.,1.06),hash(vec3(r,n,9.)));c*=1.+.22*dot(f/vec2(4.8,3.1),vec2(-.4,.7));c=mix(c,vec3(.17,.16,.145),smoothstep(-.25,.15,d));}
+ else if(k==38.){c=vec3(.5,.45,.29)*(.8+.25*noise(p*3.)+.1*sin(p.x*20.)*sin((p.y+p.z)*20.));if(x>.05)c*=1.12;}
+ else if(k==39.)c=mix(vec3(1.4,1.2,.65),vec3(1.3,.55,.12),clamp((p.z-3.)*.35,0.,1.));
+ else if(k==40.){c=vec3(.9,.87,.78)*(Q.z>.5?.93:Q.z<-.5?.97:1.);vec2 u=Q.xy;if(Q.z<-.5||Q.z>.5){float l=fract(u.y*.7);if(abs(u.x)<3.4&&abs(u.y)<4.6&&l<.3&&noise(vec3(u.x*2.4,floor(u.y*.7)*5.,Q.z+2.))>.33)c*=.45;}
+  else{float m=fbm(vec3(u*.42,8.));if(abs(m-.42)<.018)c=vec3(.25,.4,.62);if(abs(m-.56)<.012)c=vec3(.55,.35,.2);if(length(u-vec2(1.4,1.6))<.55)c=vec3(.75,.15,.1);if(max(abs(u.x)-3.7,abs(u.y)-5.)>0.)c*=.93;}}
+ else if(k==41.){c=vec3(.24,.29,.31)*(.88+.22*noise(p*2.));gloss=.4;}
+ else if(k==42.){c=vec3(.64,.62,.57)*(.74+.4*fbm(p*.7))*(.93+.14*noise(p*5.));if(N.z<.5)c*=.72;}
  else if(k==27.){c=vec3(.1,.2,.55);gloss=.5;}
  if(k==29.||k==30.){vec2 u=k==29.?vec2(p.y,p.x):vec2(p.y+p.x,p.x-p.y)*.5;float d=k==29.?max(0.,abs(p.x)>99.?0.:min(abs(p.x),abs(p.y))):max(0.,front(p).y);float r=floor(p.x/2.7+400.);c=vec3(.40,.24,.12)*(.75+.3*hash(vec3(r,1.,2.))+.25*noise(vec3(p.y*.2,p.x*2.,1.)));c*=1.-.6*(1.-smoothstep(.04,.1,min(fract(p.x/2.7+400.),1.-fract(p.x/2.7+400.))));c*=exp(-d*.2);}
  return c;}
@@ -59,10 +72,10 @@ void main(){vec3 sum=vec3(0.);float al=0.;
   float ao=0.,w=1.;for(int i=1;i<6;i++){float h=float(i)*.75;ao+=w*max(0.,h*.72-dist(p+N*h/M));w*=.62;}ao=clamp(1.-.6*ao,.12,1.);
   vec3 K=normalize(vec3(.60,-.30,.80));float sh=1.,u=.35;for(int i=0;i<34;i++){float d=dist(p+(N*.08+K*u)/M);sh=min(sh,7.*d/u);u+=clamp(d,.12,2.);if(sh<.005||u>42.)break;}sh=clamp(sh,0.,1.);
   if(m<.5){${soft?'continue;':''}float a=(1.-ao)*.62+(1.-sh)*.12*step(.1,1.-ao);al+=clamp(a,0.,.44);continue;}
-  float gl;vec3 c=paint(m,p,N,gl);float k=floor(m+.001);
+  float gl;scene(p);vec3 c=paint(m,p,N,gl);float k=floor(m+.001);
   float dif=max(dot(N,K),0.)*sh;vec3 l=vec3(1.05,.98,.88)*dif*.86+vec3(.36,.38,.42)*(.55+.45*N.z)*ao+vec3(.13,.11,.09)*ao;
   vec3 H=normalize(K-DIR*M/length(DIR*M));vec3 r=c*l+gl*pow(max(dot(N,H),0.),36.)*.5*sh;
-  if(k==11.)r=c*.95;if(k==22.)r=c*(.72+.35*max(0.,dot(N,-normalize(DIR*M))));if(k==21.)r=c*max(l,vec3(.55));
+  if(k==11.)r=c*.95;if(k==39.)r=c;if(k==22.)r=c*(.72+.35*max(0.,dot(N,-normalize(DIR*M))));if(k==21.)r=c*max(l,vec3(.55));
   if(k==14.){float f=clamp((p.z-3.)/11.,0.,1.),z=max(0.,dot(N,-normalize(DIR*M)));r=mix(mix(vec3(1.4,1.15,.55),vec3(1.3,.52,.08),smoothstep(.1,.55,f+.3*(1.-z))),vec3(.85,.16,.03),smoothstep(.55,1.,f+.35*(1.-z)));}
   sum+=clamp(r,0.,1.);al+=1.;}
  color=vec4(sum/4.,al/4.);}`;

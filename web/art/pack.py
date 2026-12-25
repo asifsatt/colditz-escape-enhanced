@@ -30,15 +30,25 @@ TILES = [
     ("tableF", (0, 13.5), [[70], [80]]),
     ("tableB", (0, 32), [[422, 448], [(432, 164), (469, 165)], [470, 0]]), ("tableA", (16, 23), [[98, 99], [(108, 113), (104, 109)], [0, 119]]),
     ("tableS", (0, 8), [[65]]), ("safe", (0, 8), [[349]]), ("chair", (8, 5), [[358]]),
+    ("stairsA", (32, 79), [[360, 361], [370, 371], [380, 381], [390, 391], [400, 401], [410, (411, 421)]]),
+    ("stairsB", (32, 79), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 383]]),
+    ("stairsC", (32, 79), [[362, 363], [372, 373], [382, 0], [392, 0], [402, 0], [412, 0]]),
     ("desk", (14, 20), [[174, 175], [184, 185]]),
 ]
 # sprite: model, and its anchor from the sprite's corner
 SPRITES = {
     113: ("doorF", 8.7, 34.5), 114: ("doorF2", 8.7, 34.5), 118: ("doorL", -8, 39.5), 119: ("doorL2", -8, 39.5), 120: ("doorR", 19, 40.5), 121: ("doorR2", 19, 40.5),
     117: ("desk", 0, 28), 122: ("chair", 8, 23), 123: ("bed", 1.5, 41.5, -9, 16), 124: ("bed", -14.5, 41.5, 0, 99), 125: ("altar", 7.5, 37, 0, 32, 0, 37),
-    127: ("stove", 16, 70), 128: ("tableS", 0, 21), 129: ("tableB", 0, 30, -9, 32), 130: ("tableB", -32, 30, 0, 99), 131: ("tableA", 0, 21, -9, 16), 132: ("tableA", -16, 21, 0, 99),
+    127: ("pillar", 16, 66), 128: ("tableS", 0, 21), 129: ("tableB", 0, 30, -9, 32), 130: ("tableB", -32, 30, 0, 99), 131: ("tableA", 0, 21, -9, 16), 132: ("tableA", -16, 21, 0, 99),
     145: ("safe", 0, 35), 162: ("fire0", 0, 48.5, 0, 32, 0, 36), 163: ("fire1", 0, 48.5, 0, 32, 0, 36), 164: ("fire2", 0, 48.5, 0, 32, 0, 36),
 }
+SPRITES.update({
+    150: ("f_papers", 8, 4.5), 151: ("f_key1", 3.5, 2.5), 152: ("f_saw", 6, 3), 153: ("f_pickaxe", 8, 4.5), 154: ("f_shovel", 8, 4.5), 156: ("f_stethoscope", 6, 5.5),
+    157: ("f_lockpick", 6, 2.5), 158: ("f_stone", 1.5, 2.5), 159: ("f_pass", 7, 3.5), 161: ("f_rifle", 3, 15), 165: ("f_guard", 6.5, 6.5), 166: ("f_prisoner", 6.5, 6.5),
+    167: ("f_key2", 3.5, 2.5), 168: ("f_candle", 2.5, 7.5),
+})
+# sprites 231 to 245, on the buttons
+ICONS = ["i_" + n for n in "empty lockpick key1 key2 prisoner guard pass shovel pickaxe saw rifle stone candle papers stethoscope".split()]
 FACES = ["face0", "face1", "face2", "face3"]     # sprites 213 to 216
 
 
@@ -187,6 +197,10 @@ def behind(cells):
                     part = label[j*16:j*16+16, i*32:i*32+32]
                     part[(part == 15) | (part == 16)] = 1
                 out.setdefault(t, label[j*16:j*16+16, i*32:i*32+32])
+    # the floor of a tower is round; beyond it, the way out and the dark stay as they were
+    y, x = np.mgrid[80.5:96, .5:32]
+    for t, left in ((410, 0), (412, 0), (411, 32), (421, 32)):
+        out[t] = np.where(((x + left - 32)/32)**2 + ((y - 79)/16.6)**2 > 1, 0, out[t])
     return out
 
 
@@ -194,7 +208,7 @@ def pack(d, cells):
     c = np.fromfile(cells, "<u2")
     c = c[:len(c)//512*512].reshape(-1, 16, 32) & 0xFFF
     box, used = boxes(), {}
-    for name in [t[0] for t in TILES] + [s[0] for s in SPRITES.values()]:
+    for name in [t[0] for t in TILES] + [s[0] for s in SPRITES.values()] + ICONS:
         used[name] = None
     WIDE, x, y, tall, place = 256, 0, 0, 0, {}
     for name in sorted(used, key=lambda n: (-box[n][3], n)):
@@ -237,7 +251,7 @@ def pack(d, cells):
                 runs[-1] += 1
             else:
                 runs += bytes((v, 1))
-    out = {"unit": U, "faces": faces, "boxes": [[*place[n], *box[n][2:]] for n in names], "tiles": on, "sprites": sprites,
+    out = {"unit": U, "faces": faces, "icons": [place[n] for n in ICONS], "boxes": [[*place[n], *box[n][2:]] for n in names], "tiles": on, "sprites": sprites,
            "behind": sorted(below), "data": base64.b64encode(bytes(runs)).decode()}
     json.dump(out, open(os.path.join(here, "art.json"), "w"), separators=(",", ":"))
     print(atlas.shape, [(f, os.path.getsize(os.path.join(here, f))) for f in ("art.webp", "art.json")])
