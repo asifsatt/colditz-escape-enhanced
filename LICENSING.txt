@@ -1,0 +1,69 @@
+ORIGINAL SOURCECODE LICENSING:
+
+      Copyright © Aperture Software 2008-2022
+      https://github.com/aperture-software/colditz-escape/blob/master/docs/index.md
+      GPL v3.0 or later. See LICENSE.txt in extras/GPL
+
+
+FULL SOURCECODE AVAILABLE AT:
+
+      https://github.com/aperture-software/colditz-escape
+
+
+COMMON SOURCE & LIBRARIES LICENSING:
+
+Uses: Expat XML Parser library by James Clark
+      https://libexpat.github.io/
+      See LICENSE.txt file in src extras/expat/
+Uses: Eschew Expat Wrapper by Aperture Software
+      https://code.google.com/archive/p/eschew/
+      GPL v3.0. See LICENSE.txt in src extras/GPL
+Uses: UTF-8 conversion functions by Mark E. Davis (unicode.org)
+      http://unicode.org/Public/PROGRAMS/CVTUTF/ConvertUTF.c and
+      http://unicode.org/Public/PROGRAMS/CVTUTF/ConvertUTF.h
+      Unicode free usage license: See License.txt in src extras/Unicode
+Uses: MD5 hash functions, from PolarSSL by Paul Bakker
+      based on XySSL by Christophe Devine
+      https://github.com/Mbed-TLS/mbedtls
+      GPL v2.0 or later. See LICENSE.txt in src extras/GPL
+Uses: Aligned malloc code, from Satya Kiran Popuri
+      https://web.archive.org/web/20080327065643/http://www.cs.uic.edu/~spopuri/amalloc.html
+      Free license
+Uses: PowerPacker decrunch code, from amigadepacker by Heikki Orsila:
+      https://gitlab.com/heikkiorsila/amigadepacker
+      Public domain
+Uses: IFF loader code, modified from IFF C samples by Jerry Morrison and Steve Shaw (Electronic Arts)
+      https://ftp.funet.fi/pub/amiga/fish/001-100/ff010/iff.lha
+      https://www.martinreddy.net/gfx/2d/IFF.txt
+      Public domain
+Uses: GLUT by Mark J. Kilgard
+      Freely distributable without licensing fees
+
+PSP SOURCE & LIBRARIES LICENSING:
+
+Uses: PSP ModPlayer v1.0, from PSPMediaCenter by adresd
+      https://github.com/jdek/jim-pspware/tree/master/PSPMediaCenter/codec/mod/
+      Free license
+Uses: PMP Mod mini library, from openTRI by Jonny and Raphael
+      https://github.com/albe/openTri/tree/main/src/pmp
+      GPL v2.0 or later.
+Uses: PSPGL libraries by Jeremy Fitzhardinge and Holger Waechtler
+      https://github.com/jsgf/pspgl
+      See LICENSE.txt in src extras/pspgl
+Uses: PSPSDK libraries by adresd, Marcus R. Brown, James Forshaw, John Kelley, Jesper Svennevid
+      https://github.com/pspdev/pspsdk
+      See LICENSE.txt in src extras/pspsdk
+
+WINDOWS SOURCE & LIBRARIES LICENSING:
+
+Uses: OpenGL for Windows, by Silicon Graphics, Inc. & Microsoft Corporation
+      Freely distributable without licensing fees
+Uses: Directshow (DirectX) and XAudio2 for Windows, by Microsoft Corporation
+      http://www.microsoft.com/downloads/details.aspx?familyid=8b5cd64e-b4be-4135-95f8-ecfcf9182431&displaylang=en
+      Direct X Libraries subject to the Microsoft DirectX EULA
+Uses: OpenGL Extension Wrangler Library (GLEW)
+      https://glew.sourceforge.net/
+      See LICENSE.txt in src extras/glew
+Uses: 2xGLSL HqFilter shader, by guest(r)
+      http://www.pbernert.com/html/gpu.htm#SHADER => guest(r)'s shader collection
+      GPL v2.0 or later. See LICENSE.txt in src extras/GPL

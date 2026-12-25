@@ -1,0 +1,27 @@
+# Colditz Escape Enhanced
+
+HD web version of Aperture Software's Colditz Escape (C, GPLv3). Live: https://asifsatt.github.io/colditz-escape-enhanced/
+The first version is a separate project: https://github.com/asifsatt/colditz-escape-ios
+
+## Layout
+
+- `/*.c`, `/*.h`: the engine. Changes for this port are inside `#if defined(COLDITZ_EMBEDDED)`.
+- `port/`: software renderer, clock, mixer. `port/colditz_embed.h` is the only interface that the page uses.
+  `port/hint.c` works out hints; the radar and Peek are in `port/embed.c`. They only read the game, and never change it.
+- `web/renderer.js`: the HD view (WebGL2). `web/page.html`: buttons, status bar, saves. `web/files.c`: files in memory.
+- `Colditz Escape/`: the 1991 game data. Read only.
+
+## Commands
+
+- Test the engine after any C change: `CC=gcc port/tests/run_tests.sh` (`run_tests.sh 2000` is quicker).
+- Build: `pip install ziglang`, then `python3 web/build.py`. New exports go in the list in `web/build.py`.
+
+## Rules
+
+- Never edit the built files: `/index.html`, `/sw.js`, `/manifest.webmanifest`, `/*.png`, `web/dist/`. Edit `web/`, then build.
+- GitHub Pages serves the top folder of `main`: pushing a build to `main` makes it live.
+- When the page changes, raise the number in `CACHE` in `web/static/sw.js`.
+- Don't change the savegame layout, the order of `pending_function` in `game.c`, or the storage prefix `colditz-enhanced/`.
+  Both versions share one origin: never write to `colditz-escape/`, and keep the cache names apart.
+- Menu text can only use characters from space to Z, in capitals.
+- Design for landscape on an iPhone first.
